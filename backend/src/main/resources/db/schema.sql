@@ -1,0 +1,112 @@
+drop table if exists checkins;
+drop table if exists works;
+drop table if exists practice_tips;
+drop table if exists practice_records;
+drop table if exists course_reviews;
+drop table if exists course_lessons;
+drop table if exists courses;
+drop table if exists users;
+
+create table users (
+    id bigint primary key auto_increment,
+    account varchar(64) not null unique,
+    password_hash varchar(255) not null,
+    name varchar(64) not null,
+    phone varchar(32),
+    grade varchar(32),
+    school varchar(128),
+    level varchar(64),
+    following int not null default 0,
+    followers int not null default 0,
+    works int not null default 0,
+    avatar_text varchar(8),
+    created_at timestamp not null default current_timestamp,
+    updated_at timestamp not null default current_timestamp on update current_timestamp
+);
+
+create table courses (
+    id bigint primary key auto_increment,
+    title varchar(128) not null,
+    glyph varchar(16),
+    style varchar(32),
+    age varchar(32),
+    level varchar(32),
+    lessons int not null default 0,
+    learned int not null default 0,
+    color varchar(32),
+    teacher varchar(64),
+    students int not null default 0,
+    rating decimal(2, 1) not null default 0.0,
+    description varchar(512),
+    created_at timestamp not null default current_timestamp,
+    updated_at timestamp not null default current_timestamp on update current_timestamp
+);
+
+create table course_lessons (
+    id bigint primary key auto_increment,
+    course_id bigint not null,
+    title varchar(128) not null,
+    duration int not null default 0,
+    status varchar(32),
+    glyph varchar(16),
+    sort_order int not null default 0,
+    created_at timestamp not null default current_timestamp,
+    updated_at timestamp not null default current_timestamp on update current_timestamp,
+    constraint fk_course_lessons_course foreign key (course_id) references courses(id)
+);
+
+create table course_reviews (
+    id bigint primary key auto_increment,
+    course_id bigint not null,
+    name varchar(64) not null,
+    star int not null,
+    content varchar(512) not null,
+    created_at timestamp not null default current_timestamp,
+    updated_at timestamp not null default current_timestamp on update current_timestamp,
+    constraint fk_course_reviews_course foreign key (course_id) references courses(id)
+);
+
+create table practice_records (
+    id bigint primary key auto_increment,
+    user_id bigint not null,
+    title varchar(128) not null,
+    practice_date varchar(32),
+    course varchar(128),
+    image varchar(512),
+    summary varchar(512),
+    teacher_comment varchar(512),
+    created_at timestamp not null default current_timestamp,
+    updated_at timestamp not null default current_timestamp on update current_timestamp,
+    constraint fk_practice_records_user foreign key (user_id) references users(id)
+);
+
+create table practice_tips (
+    id bigint primary key auto_increment,
+    content varchar(512) not null,
+    sort_order int not null default 0,
+    created_at timestamp not null default current_timestamp,
+    updated_at timestamp not null default current_timestamp on update current_timestamp
+);
+
+create table works (
+    id bigint primary key auto_increment,
+    user_id bigint not null,
+    title varchar(128) not null,
+    likes int not null default 0,
+    image varchar(512),
+    deleted boolean not null default false,
+    created_at timestamp not null default current_timestamp,
+    updated_at timestamp not null default current_timestamp on update current_timestamp,
+    constraint fk_works_user foreign key (user_id) references users(id)
+);
+
+create table checkins (
+    id bigint primary key auto_increment,
+    user_id bigint not null,
+    checkin_date date not null,
+    note varchar(255),
+    created_at timestamp not null default current_timestamp,
+    updated_at timestamp not null default current_timestamp on update current_timestamp,
+    constraint uk_checkins_user_date unique (user_id, checkin_date),
+    constraint fk_checkins_user foreign key (user_id) references users(id)
+);

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.onestroke.onestroke.mapper.PracticeRecordMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into practice_records (user_id, title, practice_date, course, image, summary, teacher_comment)
+        values (#{userId}, #{title}, #{practiceDate}, #{course}, #{image}, #{summary}, #{teacherComment})
+    </insert>
+
+    <update id="update">
+        update practice_records
+        set title = #{title},
+            practice_date = #{practiceDate},
+            course = #{course},
+            image = #{image},
+            summary = #{summary},
+            teacher_comment = #{teacherComment},
+            updated_at = current_timestamp
+        where id = #{id} and user_id = #{userId}
+    </update>
+
+    <select id="findByUserId" resultType="PracticeRecord">
+        select * from practice_records where user_id = #{userId} order by id desc
+    </select>
+
+    <select id="findByIdAndUserId" resultType="PracticeRecord">
+        select * from practice_records where id = #{id} and user_id = #{userId}
+    </select>
+</mapper>

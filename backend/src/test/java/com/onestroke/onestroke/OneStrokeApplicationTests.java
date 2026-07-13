@@ -1,0 +1,106 @@
+package com.onestroke.onestroke;
+
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+@ActiveProfiles("test")
+@SpringBootTest
+@AutoConfigureMockMvc
+class OneStrokeApplicationTests {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void contextLoads() {
+    }
+
+    @Test
+    void registerAndLoginReturnToken() throws Exception {
+        String account = "test-user-1";
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"account":"%s","password":"123456","name":"测试用户"}
+                                """.formatted(account)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.token").isNotEmpty())
+                .andExpect(jsonPath("$.data.user.name").value("测试用户"));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"account":"%s","password":"123456"}
+                                """.formatted(account)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.token").isNotEmpty());
+    }
+
+    @Test
+    void protectedApiRequiresToken() throws Exception {
+        mockMvc.perform(get("/api/auth/me"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void courseListCanFilterByStyle() throws Exception {
+        String token = registerAndGetToken("course-user");
+
+        mockMvc.perform(get("/api/courses")
+                        .header("Authorization", "Bearer " + token)
+                        .param("style", "楷书"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(1))))
+                .andExpect(jsonPath("$.data[0].style").value("楷书"));
+    }
+
+    @Test
+    void checkinStatsReturnContinuousDays() throws Exception {
+        String token = registerAndGetToken("checkin-user");
+
+        mockMvc.perform(post("/api/checkin")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.checked").value(true));
+
+        mockMvc.perform(get("/api/checkin/stats")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.continuousDays").value(greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.data.totalDays").value(greaterThanOrEqualTo(1)));
+    }
+
+    private String registerAndGetToken(String account) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"account":"%s","password":"123456","name":"测试用户"}
+                                """.formatted(account)))
+                .andExpect(status().isOk())
+                .andReturn();
+        return extractToken(result);
+    }
+
+    private String extractToken(MvcResult result) throws Exception {
+        String json = result.getResponse().getContentAsString();
+        int marker = json.indexOf("\"token\":\"");
+        int start = marker + "\"token\":\"".length();
+        int end = json.indexOf('"', start);
+        return json.substring(start, end);
+    }
+}

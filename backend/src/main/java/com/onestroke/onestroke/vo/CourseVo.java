@@ -1,0 +1,21 @@
+package com.onestroke.onestroke.vo;
+
+import java.math.BigDecimal;
+import lombok.Data;
+
+@Data
+public class CourseVo {
+    private Long id;
+    private String title;
+    private String glyph;
+    private String style;
+    private String age;
+    private String level;
+    private Integer lessons;
+    private Integer learned;
+    private String color;
+    private String teacher;
+    private Integer students;
+    private BigDecimal rating;
+    private String desc;
+}
