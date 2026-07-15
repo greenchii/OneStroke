@@ -1,10 +1,30 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { notebookPages } from '../../mock/practice'
+import { EditPen } from '@element-plus/icons-vue'
+import { listPracticeRecords } from '../../api/practice'
+import ContentState from '../../components/ContentState.vue'
 
 const router = useRouter()
-const selected = ref(notebookPages[0])
+const notebookPages = ref([])
+const selected = ref({ title: '', date: '', image: '', course: '', summary: '', teacherComment: '' })
+const loading = ref(true)
+const error = ref('')
+
+async function loadPages() {
+  loading.value = true
+  error.value = ''
+  try {
+    notebookPages.value = await listPracticeRecords()
+    if (notebookPages.value.length) selected.value = notebookPages.value[0]
+  } catch (requestError) {
+    error.value = requestError.message
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadPages)
 </script>
 
 <template>
@@ -13,16 +33,35 @@ const selected = ref(notebookPages[0])
       <h1 class="page-title">我的练字笔记本</h1>
       <button class="primary-button" @click="router.push('/practice/103')">+ 新建页面</button>
     </header>
-    <div class="notebook-layout">
+    <div v-if="loading" class="notebook-state">
+      <ContentState status="loading" />
+    </div>
+    <div v-else-if="error" class="notebook-state">
+      <ContentState
+        status="error"
+        :icon="EditPen"
+        title="笔记加载失败"
+        :description="error"
+        action-text="重新加载"
+        @action="loadPages"
+      />
+    </div>
+    <div v-else-if="!notebookPages.length" class="notebook-state">
+      <ContentState
+        status="empty"
+        :icon="EditPen"
+        title="还没有练字笔记"
+        description="完成第一次临摹练习后，你的练习记录和老师评语会出现在这里"
+        action-text="开始第一次练习"
+        @action="router.push('/practice/103')"
+      />
+    </div>
+    <div v-else class="notebook-layout">
       <aside class="page-list">
         <h3>我的页面</h3>
         <button v-for="page in notebookPages" :key="page.id" :class="{ active: selected.id === page.id }" @click="selected = page">
           <strong>{{ page.title }} {{ page.date }}</strong>
           <span>上午 · {{ page.course }}</span>
-        </button>
-        <button v-for="item in 5" :key="item" class="muted-page">
-          <strong>山水田园 3天前</strong>
-          <span>下午 · 整字练习</span>
         </button>
       </aside>
       <section class="work-preview">
@@ -74,6 +113,16 @@ const selected = ref(notebookPages[0])
   display: grid;
   grid-template-columns: 200px minmax(520px, 1fr) 428px;
   height: calc(100vh - 64px);
+}
+
+.notebook-state {
+  min-height: calc(100vh - 128px);
+  display: grid;
+  place-items: center;
+  padding: 36px 20px;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(139, 100, 244, 0.06), transparent 34%),
+    #fff;
 }
 
 .page-list {

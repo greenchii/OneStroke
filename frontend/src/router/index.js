@@ -25,6 +25,7 @@ const routes = [
       { path: 'correction', name: 'correction', component: () => import('../views/profile/CorrectionView.vue') },
       { path: 'settings', name: 'settings', component: () => import('../views/settings/SettingsView.vue') },
       { path: 'community', name: 'community', component: () => import('../views/community/CommunityView.vue') },
+      { path: 'shop', name: 'shop', component: () => import('../views/shop/ShopView.vue'), meta: { shopLayout: true } },
       { path: 'settings/about', name: 'about', component: () => import('../views/settings/AboutView.vue') },
     ],
   },

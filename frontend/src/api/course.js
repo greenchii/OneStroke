@@ -1,25 +1,21 @@
-import { courses, lessons, reviews } from '../mock/courses'
+import http from './http'
 
-export async function listCourses(filters = {}) {
-  const keyword = (filters.keyword || '').trim()
-  return courses.filter((course) => {
-    const matchesKeyword = !keyword || course.title.includes(keyword) || course.teacher.includes(keyword)
-    const matchesStyle = !filters.style || filters.style === '全部' || course.style === filters.style
-    const matchesAge = !filters.age || filters.age === '适合年龄' || course.age === filters.age
-    return matchesKeyword && matchesStyle && matchesAge
-  })
+const emptyFilterValues = new Set(['', '全部', '不限', '适合年龄', '排序方式'])
+
+function cleanFilters(filters = {}) {
+  return Object.fromEntries(
+    Object.entries(filters).filter(([, value]) => value != null && !emptyFilterValues.has(String(value).trim())),
+  )
 }
 
-export async function getCourseDetail(id) {
-  const course = courses.find((item) => item.id === Number(id)) || courses[0]
-  return {
-    ...course,
-    lessons: lessons.map((lesson) => ({ ...lesson, courseId: course.id })),
-    reviews,
-    benefits: ['专业示范讲解', '互动答疑', '课后练习建议'],
-  }
+export function listCourses(filters = {}) {
+  return http.get('/courses', { params: cleanFilters(filters) })
 }
 
-export async function listLessons(courseId) {
-  return lessons.map((lesson) => ({ ...lesson, courseId: Number(courseId) }))
+export function getCourseDetail(id) {
+  return http.get(`/courses/${id}`)
+}
+
+export function listLessons(courseId) {
+  return http.get(`/courses/${courseId}/lessons`)
 }

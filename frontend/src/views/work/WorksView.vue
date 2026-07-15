@@ -1,10 +1,48 @@
 <script setup>
-import { ref } from 'vue'
-import { Upload, Grid } from '@element-plus/icons-vue'
-import { works } from '../../mock/works'
+import { onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { Upload, Grid, Picture } from '@element-plus/icons-vue'
+import { listWorks, uploadWork } from '../../api/work'
+import ContentState from '../../components/ContentState.vue'
 
+const works = ref([])
+const loading = ref(true)
+const error = ref('')
 const dialogVisible = ref(false)
 const title = ref('')
+
+async function loadWorks() {
+  loading.value = true
+  error.value = ''
+  try {
+    works.value = await listWorks()
+  } catch (requestError) {
+    error.value = requestError.message
+  } finally {
+    loading.value = false
+  }
+}
+
+async function saveWork() {
+  if (!title.value.trim()) {
+    ElMessage.warning('请输入作品标题')
+    return
+  }
+  try {
+    const work = await uploadWork({
+      title: title.value.trim(),
+      image: 'https://images.unsplash.com/photo-1616593969747-4797dc75033e?auto=format&fit=crop&w=800&q=80',
+    })
+    works.value.unshift(work)
+    title.value = ''
+    dialogVisible.value = false
+    ElMessage.success('作品已保存')
+  } catch (error) {
+    ElMessage.error(error.message)
+  }
+}
+
+onMounted(loadWorks)
 </script>
 
 <template>
@@ -16,7 +54,30 @@ const title = ref('')
         <button class="primary-button" @click="dialogVisible = true"><el-icon><Upload /></el-icon> 上传作品</button>
       </div>
     </header>
-    <section class="works-grid">
+    <div v-if="loading" class="works-state">
+      <ContentState status="loading" />
+    </div>
+    <div v-else-if="error" class="works-state">
+      <ContentState
+        status="error"
+        :icon="Picture"
+        title="作品加载失败"
+        :description="error"
+        action-text="重新加载"
+        @action="loadWorks"
+      />
+    </div>
+    <div v-else-if="!works.length" class="works-state">
+      <ContentState
+        status="empty"
+        :icon="Picture"
+        title="还没有作品"
+        description="上传你的第一幅书法作品，建立专属作品集"
+        action-text="上传第一幅作品"
+        @action="dialogVisible = true"
+      />
+    </div>
+    <section v-else class="works-grid">
       <article v-for="work in works" :key="work.id" class="work-card">
         <img :src="work.image" :alt="work.title" />
         <div>
@@ -40,7 +101,7 @@ const title = ref('')
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="dialogVisible = false">保存到本地 Mock</el-button>
+        <el-button type="primary" @click="saveWork">保存作品</el-button>
       </template>
     </el-dialog>
   </div>
@@ -72,6 +133,16 @@ const title = ref('')
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
+}
+
+.works-state {
+  min-height: calc(100vh - 170px);
+  display: grid;
+  place-items: center;
+  padding: 36px 20px;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(139, 100, 244, 0.06), transparent 34%),
+    #fff;
 }
 
 .work-card {

@@ -1,18 +1,32 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { lessons } from '../../mock/courses'
+import { ElMessage } from 'element-plus'
+import { listCourses, listLessons } from '../../api/course'
 import { ChatDotRound, Setting, FullScreen } from '@element-plus/icons-vue'
 
 const route = useRoute()
-const currentLesson = computed(() => lessons.find((item) => item.id === Number(route.params.lessonId)) || lessons[2])
+const lessons = ref([])
+const currentLesson = computed(() => lessons.value.find((item) => item.id === Number(route.params.lessonId)) || lessons.value[0] || {
+  id: Number(route.params.lessonId), title: '课程加载中', duration: 0, status: '', glyph: '永', courseId: 1,
+})
+
+onMounted(async () => {
+  try {
+    const courses = await listCourses()
+    const lessonGroups = await Promise.all(courses.map((course) => listLessons(course.id)))
+    lessons.value = lessonGroups.flat()
+  } catch (error) {
+    ElMessage.error(error.message)
+  }
+})
 </script>
 
 <template>
   <div class="video-page">
     <section class="video-main">
       <div class="video-player">
-        <router-link class="back-button" to="/courses/1">‹</router-link>
+        <router-link class="back-button" :to="`/courses/${currentLesson.courseId}`">‹</router-link>
         <div class="lesson-title">{{ currentLesson.title }}</div>
         <div class="video-actions">
           <el-icon><FullScreen /></el-icon>

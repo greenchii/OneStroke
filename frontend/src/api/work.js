@@ -1,13 +1,13 @@
-import { works } from '../mock/works'
+import http from './http'
 
-export async function listWorks() {
-  return works
+export function listWorks() {
+  return http.get('/works')
 }
 
-export async function uploadWork(payload) {
-  return { id: Date.now(), likes: 0, ...payload }
+export function uploadWork(payload) {
+  return http.post('/works', payload)
 }
 
-export async function deleteWork(id) {
-  return { success: true, id }
+export function deleteWork(id) {
+  return http.delete(`/works/${id}`)
 }

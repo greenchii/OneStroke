@@ -1,6 +1,36 @@
 <script setup>
-import { homeData } from '../mock/home'
+import { onMounted, reactive } from 'vue'
+import { ElMessage } from 'element-plus'
+import { listCourses } from '../api/course'
+import { getOverview } from '../api/statistics'
 import CourseCard from '../components/CourseCard.vue'
+
+const homeData = reactive({
+  greeting: '早上好，欢迎回来！',
+  subtitle: '今天也要努力练字哦～',
+  recommend: { title: '永字八法入门精讲', meta: '从基础笔画开始系统学习' },
+  tasks: ['完成楷书练习 20 分钟', '观看一节视频课'],
+  weeklyPercent: 78,
+  courses: [],
+  activities: ['春节写福字', '书法大赛报名', '打卡21天挑战', '暑期集训营'],
+  friends: [
+    { name: '书法小达人', action: '刚刚完成了行书练习', badge: '天下第一行书' },
+    { name: '墨香少年', action: '获得了楷书进阶勋章', badge: '结构均衡' },
+    { name: '小书仙', action: '发布了作品《春》', badge: '新作品' },
+  ],
+  overview: { checkinDays: 0, studyHours: 0, level: 0, finished: 0, exp: 0, nextExp: 1000 },
+})
+
+onMounted(async () => {
+  try {
+    const [overview, courses] = await Promise.all([getOverview(), listCourses()])
+    homeData.overview = overview
+    homeData.courses = courses.slice(0, 2)
+    homeData.subtitle = `今天也要努力练字哦～ 已连续打卡 ${overview.checkinDays} 天`
+  } catch (error) {
+    ElMessage.error(error.message)
+  }
+})
 </script>
 
 <template>

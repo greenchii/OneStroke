@@ -1,12 +1,28 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { courses, lessons, reviews } from '../../mock/courses'
+import { ElMessage } from 'element-plus'
+import { getCourseDetail } from '../../api/course'
 import { Medal, VideoCamera, ChatRound } from '@element-plus/icons-vue'
 
 const route = useRoute()
-const course = computed(() => courses.find((item) => item.id === Number(route.params.id)) || courses[0])
-const courseLessons = computed(() => lessons.map((lesson) => ({ ...lesson, courseId: course.value.id })))
+const course = ref({
+  id: Number(route.params.id), title: '', teacher: '', lessons: [], benefits: [], reviews: [],
+  students: 0, rating: 0, learned: 0, glyph: '', style: '', level: '', age: '', desc: '',
+})
+const courseLessons = computed(() => course.value.lessons || [])
+const reviews = computed(() => course.value.reviews || [])
+const startLessonId = computed(() => courseLessons.value[2]?.id || courseLessons.value[0]?.id || 0)
+
+async function loadCourse(id) {
+  try {
+    course.value = await getCourseDetail(id)
+  } catch (error) {
+    ElMessage.error(error.message)
+  }
+}
+
+watch(() => route.params.id, loadCourse, { immediate: true })
 </script>
 
 <template>
@@ -19,9 +35,9 @@ const courseLessons = computed(() => lessons.map((lesson) => ({ ...lesson, cours
       <div class="detail-hero">
         <div>
           <h2>{{ course.title }}完整课程</h2>
-          <p>由{{ course.teacher }}主讲 · 共{{ course.lessons }}课 · 累计学员 {{ course.students }}名</p>
+          <p>由{{ course.teacher }}主讲 · 共{{ courseLessons.length }}课 · 累计学员 {{ course.students }}名</p>
           <span class="tag">{{ course.style }}</span>
-          <router-link class="start-button" :to="`/video/${courseLessons[2].id}`">立即学习</router-link>
+          <router-link class="start-button" :to="`/video/${startLessonId}`">立即学习</router-link>
         </div>
         <div class="hero-glyph">{{ course.glyph }}</div>
       </div>
@@ -53,10 +69,10 @@ const courseLessons = computed(() => lessons.map((lesson) => ({ ...lesson, cours
           <span>{{ course.age }}</span>
         </div>
         <div class="desc-stats">
-          <strong>{{ course.lessons }}课时</strong>
+          <strong>{{ courseLessons.length }}课时</strong>
           <strong>{{ course.students }}人在学</strong>
           <strong>{{ course.rating }}星</strong>
-          <strong>{{ Math.round((course.learned / course.lessons) * 100) }}%进度</strong>
+          <strong>{{ courseLessons.length ? Math.round((course.learned / courseLessons.length) * 100) : 0 }}%进度</strong>
         </div>
         <p>{{ course.desc }}</p>
       </div>

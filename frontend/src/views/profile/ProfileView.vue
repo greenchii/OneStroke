@@ -1,8 +1,16 @@
 <script setup>
-import { currentUser } from '../../mock/user'
-import { courses } from '../../mock/courses'
-import { works } from '../../mock/works'
+import { onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { getMe } from '../../api/auth'
+import { listCourses } from '../../api/course'
+import { listWorks } from '../../api/work'
 import { Bell, ChatDotRound, Document, Setting, Checked } from '@element-plus/icons-vue'
+
+const currentUser = ref({
+  avatarText: '书', name: '用户', level: 'Lv.1', grade: '', school: '', following: 0, followers: 0, works: 0,
+})
+const courses = ref([])
+const works = ref([])
 
 const shortcuts = [
   { label: '消息', path: '/messages', icon: Bell },
@@ -11,6 +19,17 @@ const shortcuts = [
   { label: '设置', path: '/settings', icon: Setting },
   { label: '批改', path: '/correction', icon: Checked },
 ]
+
+onMounted(async () => {
+  try {
+    const [user, courseItems, workItems] = await Promise.all([getMe(), listCourses(), listWorks()])
+    currentUser.value = user
+    courses.value = courseItems
+    works.value = workItems
+  } catch (error) {
+    ElMessage.error(error.message)
+  }
+})
 </script>
 
 <template>

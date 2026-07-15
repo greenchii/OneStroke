@@ -1,12 +1,17 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { EditPen, Delete, RefreshLeft, Grid, View, Brush } from '@element-plus/icons-vue'
-import { lessons } from '../../mock/courses'
-import { practiceTips } from '../../mock/practice'
+import { listCourses, listLessons } from '../../api/course'
+import { getPracticeTips } from '../../api/practice'
 
 const route = useRoute()
-const lesson = computed(() => lessons.find((item) => item.id === Number(route.params.lessonId)) || lessons[2])
+const lessons = ref([])
+const practiceTips = ref([])
+const lesson = computed(() => lessons.value.find((item) => item.id === Number(route.params.lessonId)) || lessons.value[0] || {
+  id: Number(route.params.lessonId), title: '练习加载中', glyph: '永', courseId: 1,
+})
 const canvasRef = ref(null)
 const ctx = ref(null)
 const drawing = ref(false)
@@ -47,13 +52,22 @@ function clearCanvas() {
   ctx.value.clearRect(0, 0, canvasRef.value.width, canvasRef.value.height)
 }
 
-onMounted(() => {
+onMounted(async () => {
   const canvas = canvasRef.value
   const rect = canvas.getBoundingClientRect()
   canvas.width = rect.width * window.devicePixelRatio
   canvas.height = rect.height * window.devicePixelRatio
   ctx.value = canvas.getContext('2d')
   ctx.value.scale(window.devicePixelRatio, window.devicePixelRatio)
+
+  try {
+    const [courses, tips] = await Promise.all([listCourses(), getPracticeTips()])
+    const lessonGroups = await Promise.all(courses.map((course) => listLessons(course.id)))
+    lessons.value = lessonGroups.flat()
+    practiceTips.value = tips
+  } catch (error) {
+    ElMessage.error(error.message)
+  }
 })
 </script>
 

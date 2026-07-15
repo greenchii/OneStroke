@@ -1,81 +1,86 @@
-# 一笔一划 Web MVP
+# 一笔一划 Web
 
-这是“一笔一划”Web 重构版本的前端 MVP，当前阶段聚焦 Vue3 前端搭建和 Pixso 核心页面还原。
-
-## 技术栈
-
-- Vue3
-- Vite
-- Vue Router
-- Pinia
-- Axios
-- Element Plus
-- SCSS
-
-## 目录
+项目由 Vue 3 前端和 Spring Boot 3 后端组成：
 
 ```text
 Onestroke_web/
-  frontend/
-    src/
-      api/        # 预留后端接口封装，本周返回 Mock 数据
-      components/ # 通用组件
-      layouts/    # 应用布局
-      mock/       # 本地 Mock 数据
-      router/     # 前端路由
-      stores/     # Pinia 状态
-      styles/     # 全局样式
-      views/      # 页面
+  frontend/   Vue 3 + Vite
+  backend/    Spring Boot 3 + MyBatis + MySQL 8
 ```
 
-## 启动
+## 环境要求
 
-```bash
-cd Onestroke_web/frontend
+- Java 21 或更高版本
+- Maven 3.9+
+- Node.js 20+
+- MySQL 8
+- VS Code
+
+## 首次运行
+
+1. 用 VS Code 打开项目目录 `F:\OneStroke-main\Onestroke_web`。
+2. 选择“终端 > 运行任务”。
+3. 运行 `OneStroke: 初始化 MySQL`。
+4. 根据 MySQL 提示输入本机 root 密码。
+
+初始化会创建 `onestroke` 数据库，并执行：
+
+```text
+backend/src/main/resources/db/schema.sql
+backend/src/main/resources/db/data.sql
+```
+
+注意：`schema.sql` 会删除并重建业务表。仅在首次初始化或需要重置开发数据时运行该任务。
+
+## 日常前后端联调
+
+在 VS Code 中选择“终端 > 运行任务 > `OneStroke: 前后端联调`”，然后在隐藏输入框中填写 MySQL root 密码。
+
+任务会并行启动：
+
+- 前端：<http://127.0.0.1:5173>
+- 后端：<http://127.0.0.1:8080>
+- 后端健康检查：<http://127.0.0.1:8080/actuator/health>
+
+MySQL 密码只会放进本次后端进程的 `DB_PASSWORD` 环境变量，不会写入项目文件。
+
+## 手动启动
+
+后端：
+
+```powershell
+cd F:\OneStroke-main\Onestroke_web\backend
+$env:DB_USERNAME = 'root'
+$env:DB_PASSWORD = '你的 MySQL root 密码'
+mvn spring-boot:run
+```
+
+前端：
+
+```powershell
+cd F:\OneStroke-main\Onestroke_web\frontend
 npm install
 npm run dev
 ```
 
-## 已完成页面
+开发环境中，Vite 会把 `/api` 请求代理到 `http://127.0.0.1:8080`。认证成功后，前端会自动携带 JWT。
 
-- `/login` 登录/注册页
-- `/forgot-password` 找回密码占位页
-- `/home` 首页/学习概览
-- `/courses` 课程中心
-- `/courses/filter` 课程筛选页
-- `/courses/:id` 课程详情
-- `/courses/:id/reviews` 评价评论页
-- `/video/:lessonId` 视频授课页
-- `/practice/:lessonId` 临摹练习页
-- `/notebook` 练字笔记本
-- `/works` 作品展示页
-- `/profile` 个人主页
-- `/messages` 消息通知页
-- `/chat` 好友聊天页
-- `/assignments` 作业布置与提交页
-- `/correction` 作业批改详情页
-- `/settings` 设置页
-- `/community` 交流社区基础页
-- `/settings/about` 隐私权限与关于我们占位页
+## 测试
 
-## 当前 Mock 说明
+```powershell
+cd F:\OneStroke-main\Onestroke_web\frontend
+npm test
+npm run build
 
-本周前端先使用 `src/mock` 中的数据，`src/api` 已按后续 Spring Boot RESTful API 的边界拆分。
+cd F:\OneStroke-main\Onestroke_web\backend
+mvn test
+```
 
-后端联调时优先替换：
+社区、聊天、消息和作业等尚未实现后端接口的页面暂时继续使用本地 Mock。
 
-- `api/auth.js`
-- `api/course.js`
-- `api/practice.js`
-- `api/work.js`
-- `api/checkin.js`
-- `api/statistics.js`
+## 项目文档
 
-页面组件不应直接调用 Mock 文件，后续应逐步改为只调用 `api` 层。
+- [后端目录结构说明](docs/backend/后端目录结构说明.md)
+- [一笔一划接口文档 V1.0](docs/backend/一笔一划接口文档-V1.0.md)
 
-## 下周联调方向
-
-- 创建 Spring Boot 后端工程。
-- 完成用户注册、登录和 JWT 鉴权。
-- 完成课程/字帖、练字记录、作品、打卡和统计接口。
-- 将前端 Mock API 替换为 Axios 请求。
+接口文档中的“已实现”以当前 Spring Boot Controller 为准；“待实现”根据已经完成的前端页面和交互整理，供后续后端开发使用。

@@ -1,0 +1,19 @@
+# Maven build output
+backend/target/
+
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/dist/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Accidental npm metadata at repository root
+/package-lock.json
+
+# OS and IDE files
+.DS_Store
+.idea/
+*.iml

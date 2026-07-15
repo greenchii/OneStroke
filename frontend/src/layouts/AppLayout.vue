@@ -20,7 +20,7 @@ const navItems = [
   { label: '练习', path: '/notebook', icon: EditPen },
   { label: '社区', path: '/community', icon: ChatDotRound },
   { label: '作品', path: '/works', icon: Picture },
-  { label: '商城', path: '/settings/about', icon: Handbag, disabled: true },
+  { label: '商城', path: '/shop', icon: Handbag },
   { label: '我的', path: '/profile', icon: UserFilled },
 ]
 
@@ -28,8 +28,11 @@ const activePath = computed(() => {
   if (route.path.startsWith('/courses')) return '/courses'
   if (route.path.startsWith('/practice') || route.path.startsWith('/notebook')) return '/notebook'
   if (route.path.startsWith('/works')) return '/works'
+  if (route.path.startsWith('/shop')) return '/shop'
   return route.path
 })
+
+const usesShopLayout = computed(() => route.meta.shopLayout === true)
 
 function go(item) {
   router.push(item.path)
@@ -51,7 +54,7 @@ function go(item) {
         <span>{{ item.label }}</span>
       </button>
     </aside>
-    <main class="app-main">
+    <main class="app-main" :class="{ 'shop-layout': usesShopLayout }">
       <router-view />
     </main>
   </div>
@@ -124,5 +127,9 @@ function go(item) {
 .app-main {
   min-width: 0;
   padding: 24px 24px 40px;
+}
+
+.app-main.shop-layout {
+  padding: 0;
 }
 </style>

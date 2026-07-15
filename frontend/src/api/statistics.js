@@ -1,10 +1,9 @@
-import { homeData } from '../mock/home'
-import { notebookPages } from '../mock/practice'
+import http from './http'
 
-export async function getOverview() {
-  return homeData.overview
+export function getOverview() {
+  return http.get('/statistics/overview')
 }
 
-export async function getRecentRecords() {
-  return notebookPages
+export function getRecentRecords() {
+  return http.get('/practice/records')
 }

@@ -1,7 +1,11 @@
 <script setup>
-import { computed, reactive } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import CourseCard from '../../components/CourseCard.vue'
-import { categories, courses } from '../../mock/courses'
+import { listCourses } from '../../api/course'
+
+const categories = ['全部', '楷书', '行书', '隶书', '草书', '篆书']
+const courses = ref([])
 
 const filters = reactive({
   keyword: '',
@@ -11,17 +15,28 @@ const filters = reactive({
 })
 
 const filteredCourses = computed(() => {
-  return courses.filter((course) => {
+  const result = courses.value.filter((course) => {
     const keyword = filters.keyword.trim()
     const matchesKeyword = !keyword || course.title.includes(keyword) || course.teacher.includes(keyword)
     const matchesStyle = filters.style === '全部' || course.style === filters.style
     const matchesAge = filters.age === '适合年龄' || course.age === filters.age
     return matchesKeyword && matchesStyle && matchesAge
   })
+  if (filters.sort === 'students') return result.toSorted((a, b) => b.students - a.students)
+  if (filters.sort === 'rating') return result.toSorted((a, b) => b.rating - a.rating)
+  return result
 })
 
 const hotCategories = ['楷书·欧体', '行书·王羲之', '草书入门', '硬笔行楷', '隶书汉简', '篆刻鉴赏']
 const teachers = ['王书洁老师', '林翰墨老师']
+
+onMounted(async () => {
+  try {
+    courses.value = await listCourses()
+  } catch (error) {
+    ElMessage.error(error.message)
+  }
+})
 </script>
 
 <template>

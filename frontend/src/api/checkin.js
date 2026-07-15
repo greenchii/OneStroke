@@ -1,11 +1,13 @@
-export async function getTodayCheckin() {
-  return { checked: true, days: 28 }
+import http from './http'
+
+export function getTodayCheckin() {
+  return http.get('/checkin/today')
 }
 
-export async function checkin(payload = {}) {
-  return { checked: true, days: 29, ...payload }
+export function checkin(payload = {}) {
+  return http.post('/checkin', payload)
 }
 
-export async function getCheckinStats() {
-  return { continuousDays: 28, totalDays: 48 }
+export function getCheckinStats() {
+  return http.get('/checkin/stats')
 }

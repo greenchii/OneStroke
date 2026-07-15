@@ -1,17 +1,17 @@
-import { notebookPages, practiceTips } from '../mock/practice'
+import http from './http'
 
-export async function listPracticeRecords() {
-  return notebookPages
+export function listPracticeRecords() {
+  return http.get('/practice/records')
 }
 
-export async function getPracticeTips() {
-  return practiceTips
+export function getPracticeTips() {
+  return http.get('/practice/tips')
 }
 
-export async function createPracticeRecord(payload) {
-  return { id: Date.now(), ...payload }
+export function createPracticeRecord(payload) {
+  return http.post('/practice/records', payload)
 }
 
-export async function updatePracticeRecord(id, payload) {
-  return { id, ...payload }
+export function updatePracticeRecord(id, payload) {
+  return http.put(`/practice/records/${id}`, payload)
 }

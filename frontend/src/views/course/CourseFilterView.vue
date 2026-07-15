@@ -1,7 +1,11 @@
 <script setup>
-import { computed, reactive } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import CourseCard from '../../components/CourseCard.vue'
-import { categories, courses } from '../../mock/courses'
+import { listCourses } from '../../api/course'
+
+const categories = ['全部', '楷书', '行书', '隶书', '草书', '篆书']
+const courses = ref([])
 
 const filters = reactive({
   style: '全部',
@@ -11,7 +15,7 @@ const filters = reactive({
 })
 
 const filteredCourses = computed(() => {
-  return courses.filter((course) => {
+  return courses.value.filter((course) => {
     const styleOk = filters.style === '全部' || course.style === filters.style
     const levelOk = filters.level === '不限' || course.level === filters.level
     const ageOk = filters.age === '不限' || course.age === filters.age
@@ -26,6 +30,14 @@ function reset() {
   filters.age = '不限'
   filters.progress = '不限'
 }
+
+onMounted(async () => {
+  try {
+    courses.value = await listCourses()
+  } catch (error) {
+    ElMessage.error(error.message)
+  }
+})
 </script>
 
 <template>

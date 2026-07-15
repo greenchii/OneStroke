@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { login as mockLogin, getMe } from '../api/auth'
+import { getMe, login, register } from '../api/auth'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -10,13 +10,18 @@ export const useAuthStore = defineStore('auth', {
     isLoggedIn: (state) => Boolean(state.token),
   },
   actions: {
-    async login(payload) {
-      const result = await mockLogin(payload)
+    persistSession(result) {
       this.token = result.token
       this.user = result.user
       localStorage.setItem('onestroke_token', result.token)
       localStorage.setItem('onestroke_user', JSON.stringify(result.user))
       return result
+    },
+    async login(payload) {
+      return this.persistSession(await login(payload))
+    },
+    async register(payload) {
+      return this.persistSession(await register(payload))
     },
     async hydrate() {
       if (!this.user && this.token) {

@@ -1,19 +1,13 @@
-import { currentUser } from '../mock/user'
+import http from './http'
 
-export async function login(payload) {
-  return {
-    token: `mock-token-${payload.account || 'guest'}`,
-    user: currentUser,
-  }
+export function login(payload) {
+  return http.post('/auth/login', payload)
 }
 
-export async function register(payload) {
-  return {
-    token: `mock-token-${payload.account || 'new-user'}`,
-    user: { ...currentUser, name: payload.name || currentUser.name },
-  }
+export function register(payload) {
+  return http.post('/auth/register', payload)
 }
 
-export async function getMe() {
-  return currentUser
+export function getMe() {
+  return http.get('/auth/me')
 }

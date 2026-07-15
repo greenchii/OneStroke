@@ -1,58 +1,31 @@
 <script setup>
-import { computed } from 'vue'
+import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { courses } from '../../mock/courses'
+import { ElMessage } from 'element-plus'
+import { getCourseDetail } from '../../api/course'
 
 const route = useRoute()
-const course = computed(() => courses.find((item) => item.id === Number(route.params.id)) || courses[0])
+const course = ref({ id: Number(route.params.id), rating: 0, reviews: [] })
+const reviewItems = ref([])
 
-const reviewItems = [
-  {
-    avatar: '乐',
-    name: '王小乐',
-    grade: '五年级',
-    date: '2024.01.10',
-    tag: '好评',
-    stars: 5,
-    content: '老师讲得很生动有趣，我家孩子特别喜欢！从零开始学，现在已经写得很好了。课程内容丰富，每节课都有新收获。',
-  },
-  {
-    avatar: '雯',
-    name: '李小雯',
-    grade: '三年级',
-    date: '2024.01.08',
-    tag: '好评',
-    stars: 5,
-    content: '临摹功能很棒！对着范本练习让进步很快。笔记本功能也很实用，可以记录学习心得。',
-  },
-  {
-    avatar: '明',
-    name: 'user',
-    grade: '',
-    date: 'time',
-    tag: 'course',
-    stars: 1,
-    content: 'text',
-  },
-  {
-    avatar: '书',
-    name: 'user',
-    grade: '',
-    date: 'time',
-    tag: 'course',
-    stars: 1,
-    content: 'text',
-  },
-  {
-    avatar: '墨',
-    name: 'user',
-    grade: '',
-    date: 'time',
-    tag: 'course',
-    stars: 1,
-    content: 'text',
-  },
-]
+async function loadCourse(id) {
+  try {
+    course.value = await getCourseDetail(id)
+    reviewItems.value = (course.value.reviews || []).map((review) => ({
+      avatar: review.name?.slice(0, 1) || '书',
+      name: review.name,
+      grade: '',
+      date: '课程评价',
+      tag: '好评',
+      stars: review.star,
+      content: review.content,
+    }))
+  } catch (error) {
+    ElMessage.error(error.message)
+  }
+}
+
+watch(() => route.params.id, loadCourse, { immediate: true })
 </script>
 
 <template>

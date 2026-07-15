@@ -2,12 +2,14 @@
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { User, Lock } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 import { useAuthStore } from '../../stores/auth'
 import logoUrl from '../../assets/onestroke-logo.png'
 
 const router = useRouter()
 const auth = useAuthStore()
 const mode = ref('login')
+const submitting = ref(false)
 const form = reactive({
   account: '',
   password: '',
@@ -15,8 +17,20 @@ const form = reactive({
 })
 
 async function submit() {
-  await auth.login(form)
-  router.push('/home')
+  submitting.value = true
+  try {
+    const payload = {
+      account: form.account,
+      password: form.password,
+      ...(mode.value === 'register' ? { name: form.name } : {}),
+    }
+    await auth[mode.value](payload)
+    await router.push('/home')
+  } catch (error) {
+    ElMessage.error(error.message)
+  } finally {
+    submitting.value = false
+  }
 }
 </script>
 
@@ -63,7 +77,9 @@ async function submit() {
           </label>
           <router-link to="/forgot-password">忘记密码?</router-link>
         </div>
-        <button class="primary-button" type="submit">{{ mode === 'login' ? '立即登录' : '立即注册' }}</button>
+        <button class="primary-button" type="submit" :disabled="submitting">
+          {{ submitting ? '请稍候...' : (mode === 'login' ? '立即登录' : '立即注册') }}
+        </button>
       </form>
       <div class="agreement">注册即代表同意《用户协议》和《隐私政策》</div>
     </section>

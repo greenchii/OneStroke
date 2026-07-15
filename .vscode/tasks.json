@@ -1,0 +1,55 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "OneStroke: 初始化 MySQL",
+      "type": "shell",
+      "command": "& '${workspaceFolder}\\backend\\scripts\\init-mysql.ps1'",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "OneStroke: 启动后端",
+      "type": "shell",
+      "command": "mvn spring-boot:run",
+      "options": {
+        "cwd": "${workspaceFolder}/backend",
+        "env": {
+          "DB_USERNAME": "root",
+          "DB_PASSWORD": "${input:dbPassword}"
+        }
+      },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "OneStroke: 启动前端",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": {
+        "cwd": "${workspaceFolder}/frontend"
+      },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "OneStroke: 前后端联调",
+      "dependsOrder": "parallel",
+      "dependsOn": [
+        "OneStroke: 启动后端",
+        "OneStroke: 启动前端"
+      ],
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "dbPassword",
+      "type": "promptString",
+      "description": "请输入本机 MySQL root 密码",
+      "password": true
+    }
+  ]
+}
