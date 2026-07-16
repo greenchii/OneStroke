@@ -17,7 +17,7 @@ spring:
 
 mybatis:
   mapper-locations: classpath:mapper/*.xml
-  type-aliases-package: com.onestroke.onestroke.entity
+  type-aliases-package: com.onestroke.onestroke.pojo
   configuration:
     map-underscore-to-camel-case: true
 
