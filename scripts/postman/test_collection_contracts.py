@@ -19,6 +19,51 @@ def script_source(item: dict) -> str:
 
 
 class StrengthenedContractTests(unittest.TestCase):
+    def test_community_posts_enforces_nested_item_fields(self) -> None:
+        item = generator.community_collection()["item"][0]
+        source = script_source(item)
+        self.assertIn("json.data.items.forEach(function (item)", source)
+        for key in (
+            "id", "authorId", "author", "grade", "avatar", "createdAt",
+            "text", "images", "likes", "comments", "shares", "liked",
+        ):
+            self.assertIn(
+                f'pm.expect(item).to.have.property("{key}")', source
+            )
+
+    def test_validator_rejects_manual_multipart_content_type(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            for name, builder in generator.COLLECTION_BUILDERS.items():
+                document = copy.deepcopy(builder())
+                if name == "文件上传接口":
+                    document["item"][0]["request"]["header"] = [
+                        {"key": "content-type", "value": "multipart/form-data"}
+                    ]
+                (output / f"{name}.postman_collection.json").write_text(
+                    json.dumps(document, ensure_ascii=False), encoding="utf-8"
+                )
+            with patch.object(validator, "COLLECTION_DIR", output):
+                with self.assertRaisesRegex(AssertionError, "Content-Type"):
+                    validator.validate()
+
+    def test_validator_rejects_missing_nested_item_assertion(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            for name, builder in generator.COLLECTION_BUILDERS.items():
+                document = copy.deepcopy(builder())
+                if name == "交流社区接口":
+                    script = document["item"][0]["event"][0]["script"]["exec"]
+                    script.remove(
+                        '        pm.expect(item).to.have.property("shares");'
+                    )
+                (output / f"{name}.postman_collection.json").write_text(
+                    json.dumps(document, ensure_ascii=False), encoding="utf-8"
+                )
+            with patch.object(validator, "COLLECTION_DIR", output):
+                with self.assertRaisesRegex(AssertionError, "nested item assertions"):
+                    validator.validate()
+
     def test_planned_request_rejects_json_4xx_envelope(self) -> None:
         item = generator.build_request(
             "热门话题【待实现】", "GET", "/community/topics/hot", False

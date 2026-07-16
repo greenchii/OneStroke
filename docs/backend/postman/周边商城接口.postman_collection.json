@@ -238,6 +238,18 @@
               "    pm.expect(json.data).to.have.property(\"totalQuantity\");",
               "    pm.expect(json.data).to.have.property(\"totalAmount\");",
               "    pm.expect(json.data).to.have.property(\"items\");",
+              "    pm.expect(json.data.items).to.be.an(\"array\");",
+              "    json.data.items.forEach(function (item) {",
+              "        pm.expect(item).to.be.an(\"object\");",
+              "        pm.expect(item).to.have.property(\"productId\");",
+              "        pm.expect(item).to.have.property(\"quantity\");",
+              "        pm.expect(item).to.have.property(\"product\");",
+              "        pm.expect(item.product).to.be.an(\"object\");",
+              "        pm.expect(item.product).to.have.property(\"id\");",
+              "        pm.expect(item.product).to.have.property(\"name\");",
+              "        pm.expect(item.product).to.have.property(\"price\");",
+              "        pm.expect(item.product).to.have.property(\"image\");",
+              "    });",
               "});"
             ]
           }
@@ -299,6 +311,18 @@
               "    pm.expect(json.data).to.have.property(\"totalQuantity\");",
               "    pm.expect(json.data).to.have.property(\"totalAmount\");",
               "    pm.expect(json.data).to.have.property(\"items\");",
+              "    pm.expect(json.data.items).to.be.an(\"array\");",
+              "    json.data.items.forEach(function (item) {",
+              "        pm.expect(item).to.be.an(\"object\");",
+              "        pm.expect(item).to.have.property(\"productId\");",
+              "        pm.expect(item).to.have.property(\"quantity\");",
+              "        pm.expect(item).to.have.property(\"product\");",
+              "        pm.expect(item.product).to.be.an(\"object\");",
+              "        pm.expect(item.product).to.have.property(\"id\");",
+              "        pm.expect(item.product).to.have.property(\"name\");",
+              "        pm.expect(item.product).to.have.property(\"price\");",
+              "        pm.expect(item.product).to.have.property(\"image\");",
+              "    });",
               "});"
             ]
           }
@@ -376,6 +400,18 @@
               "    pm.expect(json.data).to.have.property(\"totalQuantity\");",
               "    pm.expect(json.data).to.have.property(\"totalAmount\");",
               "    pm.expect(json.data).to.have.property(\"items\");",
+              "    pm.expect(json.data.items).to.be.an(\"array\");",
+              "    json.data.items.forEach(function (item) {",
+              "        pm.expect(item).to.be.an(\"object\");",
+              "        pm.expect(item).to.have.property(\"productId\");",
+              "        pm.expect(item).to.have.property(\"quantity\");",
+              "        pm.expect(item).to.have.property(\"product\");",
+              "        pm.expect(item.product).to.be.an(\"object\");",
+              "        pm.expect(item.product).to.have.property(\"id\");",
+              "        pm.expect(item.product).to.have.property(\"name\");",
+              "        pm.expect(item.product).to.have.property(\"price\");",
+              "        pm.expect(item.product).to.have.property(\"image\");",
+              "    });",
               "});"
             ]
           }
@@ -454,6 +490,18 @@
               "    pm.expect(json.data).to.have.property(\"totalQuantity\");",
               "    pm.expect(json.data).to.have.property(\"totalAmount\");",
               "    pm.expect(json.data).to.have.property(\"items\");",
+              "    pm.expect(json.data.items).to.be.an(\"array\");",
+              "    json.data.items.forEach(function (item) {",
+              "        pm.expect(item).to.be.an(\"object\");",
+              "        pm.expect(item).to.have.property(\"productId\");",
+              "        pm.expect(item).to.have.property(\"quantity\");",
+              "        pm.expect(item).to.have.property(\"product\");",
+              "        pm.expect(item.product).to.be.an(\"object\");",
+              "        pm.expect(item.product).to.have.property(\"id\");",
+              "        pm.expect(item.product).to.have.property(\"name\");",
+              "        pm.expect(item.product).to.have.property(\"price\");",
+              "        pm.expect(item.product).to.have.property(\"image\");",
+              "    });",
               "});"
             ]
           }

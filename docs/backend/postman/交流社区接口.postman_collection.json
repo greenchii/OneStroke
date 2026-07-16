@@ -33,6 +33,22 @@
               "    pm.expect(json.data).to.be.an(\"object\");",
               "    pm.expect(json.data).to.have.property(\"total\");",
               "    pm.expect(json.data).to.have.property(\"items\");",
+              "    pm.expect(json.data.items).to.be.an(\"array\");",
+              "    json.data.items.forEach(function (item) {",
+              "        pm.expect(item).to.be.an(\"object\");",
+              "        pm.expect(item).to.have.property(\"id\");",
+              "        pm.expect(item).to.have.property(\"authorId\");",
+              "        pm.expect(item).to.have.property(\"author\");",
+              "        pm.expect(item).to.have.property(\"grade\");",
+              "        pm.expect(item).to.have.property(\"avatar\");",
+              "        pm.expect(item).to.have.property(\"createdAt\");",
+              "        pm.expect(item).to.have.property(\"text\");",
+              "        pm.expect(item).to.have.property(\"images\");",
+              "        pm.expect(item).to.have.property(\"likes\");",
+              "        pm.expect(item).to.have.property(\"comments\");",
+              "        pm.expect(item).to.have.property(\"shares\");",
+              "        pm.expect(item).to.have.property(\"liked\");",
+              "    });",
               "});"
             ]
           }
@@ -269,6 +285,15 @@
               "pm.test(\"响应 data 符合接口字段契约\", function () {",
               "    pm.expect(json.data).to.be.an(\"object\");",
               "    pm.expect(json.data).to.have.property(\"items\");",
+              "    pm.expect(json.data.items).to.be.an(\"array\");",
+              "    json.data.items.forEach(function (item) {",
+              "        pm.expect(item).to.be.an(\"object\");",
+              "        pm.expect(item).to.have.property(\"id\");",
+              "        pm.expect(item).to.have.property(\"author\");",
+              "        pm.expect(item).to.have.property(\"avatar\");",
+              "        pm.expect(item).to.have.property(\"content\");",
+              "        pm.expect(item).to.have.property(\"createdAt\");",
+              "    });",
               "});"
             ]
           }

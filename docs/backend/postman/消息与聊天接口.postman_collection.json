@@ -35,6 +35,17 @@
               "    pm.expect(json.data).to.have.property(\"categoryCounts\");",
               "    pm.expect(json.data).to.have.property(\"total\");",
               "    pm.expect(json.data).to.have.property(\"items\");",
+              "    pm.expect(json.data.items).to.be.an(\"array\");",
+              "    json.data.items.forEach(function (item) {",
+              "        pm.expect(item).to.be.an(\"object\");",
+              "        pm.expect(item).to.have.property(\"id\");",
+              "        pm.expect(item).to.have.property(\"type\");",
+              "        pm.expect(item).to.have.property(\"title\");",
+              "        pm.expect(item).to.have.property(\"createdAt\");",
+              "        pm.expect(item).to.have.property(\"read\");",
+              "        pm.expect(item).to.have.property(\"targetType\");",
+              "        pm.expect(item).to.have.property(\"targetId\");",
+              "    });",
               "});"
             ]
           }

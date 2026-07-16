@@ -213,6 +213,30 @@ EXPECTED_RESPONSE_SHAPES = {
     ("POST", "/files"): ("object", ("url", "name", "size", "contentType"), ()),
 }
 
+EXPECTED_NESTED_LIST_SHAPES = {
+    ("GET", "/community/posts"): {
+        "items": (("id", "authorId", "author", "grade", "avatar", "createdAt", "text", "images", "likes", "comments", "shares", "liked"), {})
+    },
+    ("GET", "/community/posts/{postId}/comments"): {
+        "items": (("id", "author", "avatar", "content", "createdAt"), {})
+    },
+    ("GET", "/notifications"): {
+        "items": (("id", "type", "title", "createdAt", "read", "targetType", "targetId"), {})
+    },
+    ("GET", "/shop/cart"): {
+        "items": (("productId", "quantity", "product"), {"product": ("id", "name", "price", "image")})
+    },
+    ("POST", "/shop/cart/items"): {
+        "items": (("productId", "quantity", "product"), {"product": ("id", "name", "price", "image")})
+    },
+    ("PUT", "/shop/cart/items/{productId}"): {
+        "items": (("productId", "quantity", "product"), {"product": ("id", "name", "price", "image")})
+    },
+    ("DELETE", "/shop/cart/items/{productId}"): {
+        "items": (("productId", "quantity", "product"), {"product": ("id", "name", "price", "image")})
+    },
+}
+
 
 def normalize_path(raw_url: str) -> str:
     """Return a documented path from a Postman raw URL."""
@@ -351,6 +375,9 @@ def assert_request_contract(filename: str, item: dict, spec: dict) -> None:
         assert body.get("formdata") == spec["formdata"], (
             f"{filename}: {spec['name']} formdata mismatch"
         )
+        assert request.get("header") == [], (
+            f"{filename}: {spec['name']} must not set a manual Content-Type header"
+        )
     else:
         assert body is None, f"{filename}: {spec['name']} must not have a request body"
 
@@ -401,6 +428,31 @@ def assert_request_contract(filename: str, item: dict, spec: dict) -> None:
         assert "pm.expect(json.data).to.eql(null)" not in source, (
             f"{filename}: {spec['name']} has a contradictory null data assertion"
         )
+    nested_contracts = EXPECTED_NESTED_LIST_SHAPES.get(
+        (spec["method"], spec["path"]), {}
+    )
+    nested_assertions: list[str] = []
+    for list_key, (item_keys, nested_objects) in nested_contracts.items():
+        nested_assertions.extend([
+            f'pm.expect(json.data.{list_key}).to.be.an("array")',
+            f"json.data.{list_key}.forEach(function (item)",
+        ])
+        nested_assertions.extend(
+            f'pm.expect(item).to.have.property("{key}")' for key in item_keys
+        )
+        for object_key, object_keys in nested_objects.items():
+            nested_assertions.append(
+                f'pm.expect(item.{object_key}).to.be.an("object")'
+            )
+            nested_assertions.extend(
+                f'pm.expect(item.{object_key}).to.have.property("{key}")'
+                for key in object_keys
+            )
+    missing_nested = [marker for marker in nested_assertions if marker not in source]
+    assert not missing_nested, (
+        f"{filename}: {spec['name']} missing nested item assertions: "
+        f"{missing_nested}"
+    )
 
 
 def controller_mappings() -> set[tuple[str, str]]:
@@ -449,6 +501,9 @@ def validate() -> None:
     }
     assert manifest_shape_keys == set(EXPECTED_RESPONSE_SHAPES), (
         "response-shape manifest must exactly cover the request manifest"
+    )
+    assert set(EXPECTED_NESTED_LIST_SHAPES) <= manifest_shape_keys, (
+        "nested response-shape manifest contains unknown requests"
     )
 
     expected_filenames = set(EXPECTED_COLLECTIONS)

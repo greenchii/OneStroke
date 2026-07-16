@@ -64,6 +64,33 @@ RESPONSE_SHAPES: dict[tuple[str, str], tuple[str, tuple[str, ...], tuple[str, ..
     ("POST", "/files"): ("object", ("url", "name", "size", "contentType"), ()),
 }
 
+NESTED_LIST_SHAPES: dict[
+    tuple[str, str],
+    dict[str, tuple[tuple[str, ...], dict[str, tuple[str, ...]]]],
+] = {
+    ("GET", "/community/posts"): {
+        "items": (("id", "authorId", "author", "grade", "avatar", "createdAt", "text", "images", "likes", "comments", "shares", "liked"), {})
+    },
+    ("GET", "/community/posts/{postId}/comments"): {
+        "items": (("id", "author", "avatar", "content", "createdAt"), {})
+    },
+    ("GET", "/notifications"): {
+        "items": (("id", "type", "title", "createdAt", "read", "targetType", "targetId"), {})
+    },
+    ("GET", "/shop/cart"): {
+        "items": (("productId", "quantity", "product"), {"product": ("id", "name", "price", "image")})
+    },
+    ("POST", "/shop/cart/items"): {
+        "items": (("productId", "quantity", "product"), {"product": ("id", "name", "price", "image")})
+    },
+    ("PUT", "/shop/cart/items/{productId}"): {
+        "items": (("productId", "quantity", "product"), {"product": ("id", "name", "price", "image")})
+    },
+    ("DELETE", "/shop/cart/items/{productId}"): {
+        "items": (("productId", "quantity", "product"), {"product": ("id", "name", "price", "image")})
+    },
+}
+
 
 def _postman_path(path: str) -> str:
     """Replace documented ``{name}`` path parameters with Postman variables."""
@@ -84,6 +111,7 @@ def _test_script(
     save: dict[str, str] | None,
     shape: tuple[str, tuple[str, ...], tuple[str, ...]],
     shape_marker: str,
+    nested_lists: dict[str, tuple[tuple[str, ...], dict[str, tuple[str, ...]]]],
 ) -> list[str]:
     script = [
         'pm.test("HTTP 状态码为 2xx", function () {',
@@ -124,6 +152,21 @@ def _test_script(
         for key in item_required_keys:
             script.append(f'        pm.expect(item).to.have.property("{key}");')
         script.extend(["    });"])
+    for list_key, (nested_item_keys, nested_objects) in nested_lists.items():
+        script.extend([
+            f'    pm.expect(json.data.{list_key}).to.be.an("array");',
+            f"    json.data.{list_key}.forEach(function (item) {{",
+            '        pm.expect(item).to.be.an("object");',
+        ])
+        for key in nested_item_keys:
+            script.append(f'        pm.expect(item).to.have.property("{key}");')
+        for object_key, object_keys in nested_objects.items():
+            script.append(f'        pm.expect(item.{object_key}).to.be.an("object");')
+            for key in object_keys:
+                script.append(
+                    f'        pm.expect(item.{object_key}).to.have.property("{key}");'
+                )
+        script.append("    });")
     script.append("});")
     script.extend(tests or [])
     for save_index, (variable, expression) in enumerate((save or {}).items()):
@@ -228,7 +271,7 @@ def build_request(
                     "type": "text/javascript",
                     "exec": _test_script(
                         implemented, tests, save, RESPONSE_SHAPES[shape_key],
-                        f"{method} {path}",
+                        f"{method} {path}", NESTED_LIST_SHAPES.get(shape_key, {}),
                     ),
                 },
             }
