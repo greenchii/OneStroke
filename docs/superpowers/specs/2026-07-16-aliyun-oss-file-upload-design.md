@@ -73,6 +73,15 @@ practice/2026/07/16/550e8400-e29b-41d4-a716-446655440000.png
 
 项目配置文件只包含环境变量占位符，不包含真实凭据。
 
+本次已确认的非敏感 OSS 参数为：
+
+- Region：`cn-shanghai`
+- Endpoint：`oss-cn-shanghai.aliyuncs.com`
+- Bucket：`2026summer`
+- 默认公共地址：`https://2026summer.oss-cn-shanghai.aliyuncs.com/`
+
+AccessKey ID 和 AccessKey Secret 使用用户昨天 demo 中已有的值，但只迁移到当前运行环境；不得复制为 Java 常量或提交到配置文件。
+
 ### OssClientConfig
 
 使用阿里云 OSS V2 SDK 创建单例 `OSSClient`，凭据由 `StaticCredentialsProvider` 从 `OssProperties` 获取；应用关闭时释放 Client。
@@ -118,7 +127,7 @@ mybatis:
 
 ## 依赖与配置
 
-- 采用昨天 demo 已验证的阿里云 OSS V2 Java SDK系列。
+- 采用昨天 demo 已验证的阿里云 OSS V2 Java SDK系列；用户补充的 V1 SDK 示例只作为 Region、Endpoint、Bucket 和凭据信息来源，不混用两套客户端 API。
 - 实施阶段从 `F:\practice\demo` 读取现有 Region、Endpoint、Bucket 和凭据，但只注入当前进程或本机未跟踪环境，不复制到仓库文件。
 - Spring multipart 限制配置为单文件 10MB、单请求 11MB；业务层仍执行独立的文件内容 10MB 校验。
 - 如果 OSS 环境变量缺失，应用启动应给出明确配置错误，不回显凭据值。
