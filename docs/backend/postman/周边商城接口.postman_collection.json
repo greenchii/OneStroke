@@ -12,6 +12,9 @@
           "script": {
             "type": "text/javascript",
             "exec": [
+              "pm.test(\"HTTP 状态码为 2xx\", function () {",
+              "    pm.expect(pm.response.code).to.be.within(200, 299);",
+              "});",
               "pm.test(\"响应 Content-Type 为 application/json\", function () {",
               "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
               "});",
@@ -19,9 +22,21 @@
               "pm.test(\"响应体是可解析的 JSON\", function () {",
               "    json = pm.response.json();",
               "});",
-              "pm.test(\"响应包含 code 和 message\", function () {",
+              "pm.test(\"响应符合成功信封\", function () {",
               "    pm.expect(json).to.have.property(\"code\");",
               "    pm.expect(json).to.have.property(\"message\");",
+              "    pm.expect(json.code).to.eql(0);",
+              "    pm.expect(json.message).to.be.a(\"string\");",
+              "});",
+              "// contract-shape: GET /shop/categories",
+              "pm.test(\"响应 data 符合接口字段契约\", function () {",
+              "    pm.expect(json.data).to.be.an(\"array\");",
+              "    json.data.forEach(function (item) {",
+              "        pm.expect(item).to.be.an(\"object\");",
+              "        pm.expect(item).to.have.property(\"key\");",
+              "        pm.expect(item).to.have.property(\"label\");",
+              "        pm.expect(item).to.have.property(\"icon\");",
+              "    });",
               "});"
             ]
           }
@@ -61,6 +76,9 @@
           "script": {
             "type": "text/javascript",
             "exec": [
+              "pm.test(\"HTTP 状态码为 2xx\", function () {",
+              "    pm.expect(pm.response.code).to.be.within(200, 299);",
+              "});",
               "pm.test(\"响应 Content-Type 为 application/json\", function () {",
               "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
               "});",
@@ -68,9 +86,18 @@
               "pm.test(\"响应体是可解析的 JSON\", function () {",
               "    json = pm.response.json();",
               "});",
-              "pm.test(\"响应包含 code 和 message\", function () {",
+              "pm.test(\"响应符合成功信封\", function () {",
               "    pm.expect(json).to.have.property(\"code\");",
               "    pm.expect(json).to.have.property(\"message\");",
+              "    pm.expect(json.code).to.eql(0);",
+              "    pm.expect(json.message).to.be.a(\"string\");",
+              "});",
+              "// contract-shape: GET /shop/banner",
+              "pm.test(\"响应 data 符合接口字段契约\", function () {",
+              "    pm.expect(json.data).to.be.an(\"object\");",
+              "    pm.expect(json.data).to.have.property(\"title\");",
+              "    pm.expect(json.data).to.have.property(\"subtitle\");",
+              "    pm.expect(json.data).to.have.property(\"image\");",
               "});"
             ]
           }
@@ -110,6 +137,9 @@
           "script": {
             "type": "text/javascript",
             "exec": [
+              "pm.test(\"HTTP 状态码为 2xx\", function () {",
+              "    pm.expect(pm.response.code).to.be.within(200, 299);",
+              "});",
               "pm.test(\"响应 Content-Type 为 application/json\", function () {",
               "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
               "});",
@@ -117,9 +147,26 @@
               "pm.test(\"响应体是可解析的 JSON\", function () {",
               "    json = pm.response.json();",
               "});",
-              "pm.test(\"响应包含 code 和 message\", function () {",
+              "pm.test(\"响应符合成功信封\", function () {",
               "    pm.expect(json).to.have.property(\"code\");",
               "    pm.expect(json).to.have.property(\"message\");",
+              "    pm.expect(json.code).to.eql(0);",
+              "    pm.expect(json.message).to.be.a(\"string\");",
+              "});",
+              "// contract-shape: GET /shop/products",
+              "pm.test(\"响应 data 符合接口字段契约\", function () {",
+              "    pm.expect(json.data).to.be.an(\"array\");",
+              "    json.data.forEach(function (item) {",
+              "        pm.expect(item).to.be.an(\"object\");",
+              "        pm.expect(item).to.have.property(\"id\");",
+              "        pm.expect(item).to.have.property(\"name\");",
+              "        pm.expect(item).to.have.property(\"category\");",
+              "        pm.expect(item).to.have.property(\"price\");",
+              "        pm.expect(item).to.have.property(\"image\");",
+              "        pm.expect(item).to.have.property(\"featured\");",
+              "        pm.expect(item).to.have.property(\"size\");",
+              "        pm.expect(item).to.have.property(\"stock\");",
+              "    });",
               "});"
             ]
           }
@@ -169,6 +216,9 @@
           "script": {
             "type": "text/javascript",
             "exec": [
+              "pm.test(\"HTTP 状态码为 2xx\", function () {",
+              "    pm.expect(pm.response.code).to.be.within(200, 299);",
+              "});",
               "pm.test(\"响应 Content-Type 为 application/json\", function () {",
               "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
               "});",
@@ -176,9 +226,18 @@
               "pm.test(\"响应体是可解析的 JSON\", function () {",
               "    json = pm.response.json();",
               "});",
-              "pm.test(\"响应包含 code 和 message\", function () {",
+              "pm.test(\"响应符合成功信封\", function () {",
               "    pm.expect(json).to.have.property(\"code\");",
               "    pm.expect(json).to.have.property(\"message\");",
+              "    pm.expect(json.code).to.eql(0);",
+              "    pm.expect(json.message).to.be.a(\"string\");",
+              "});",
+              "// contract-shape: GET /shop/cart",
+              "pm.test(\"响应 data 符合接口字段契约\", function () {",
+              "    pm.expect(json.data).to.be.an(\"object\");",
+              "    pm.expect(json.data).to.have.property(\"totalQuantity\");",
+              "    pm.expect(json.data).to.have.property(\"totalAmount\");",
+              "    pm.expect(json.data).to.have.property(\"items\");",
               "});"
             ]
           }
@@ -218,6 +277,9 @@
           "script": {
             "type": "text/javascript",
             "exec": [
+              "pm.test(\"HTTP 状态码为 2xx\", function () {",
+              "    pm.expect(pm.response.code).to.be.within(200, 299);",
+              "});",
               "pm.test(\"响应 Content-Type 为 application/json\", function () {",
               "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
               "});",
@@ -225,9 +287,18 @@
               "pm.test(\"响应体是可解析的 JSON\", function () {",
               "    json = pm.response.json();",
               "});",
-              "pm.test(\"响应包含 code 和 message\", function () {",
+              "pm.test(\"响应符合成功信封\", function () {",
               "    pm.expect(json).to.have.property(\"code\");",
               "    pm.expect(json).to.have.property(\"message\");",
+              "    pm.expect(json.code).to.eql(0);",
+              "    pm.expect(json.message).to.be.a(\"string\");",
+              "});",
+              "// contract-shape: POST /shop/cart/items",
+              "pm.test(\"响应 data 符合接口字段契约\", function () {",
+              "    pm.expect(json.data).to.be.an(\"object\");",
+              "    pm.expect(json.data).to.have.property(\"totalQuantity\");",
+              "    pm.expect(json.data).to.have.property(\"totalAmount\");",
+              "    pm.expect(json.data).to.have.property(\"items\");",
               "});"
             ]
           }
@@ -283,6 +354,9 @@
           "script": {
             "type": "text/javascript",
             "exec": [
+              "pm.test(\"HTTP 状态码为 2xx\", function () {",
+              "    pm.expect(pm.response.code).to.be.within(200, 299);",
+              "});",
               "pm.test(\"响应 Content-Type 为 application/json\", function () {",
               "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
               "});",
@@ -290,9 +364,18 @@
               "pm.test(\"响应体是可解析的 JSON\", function () {",
               "    json = pm.response.json();",
               "});",
-              "pm.test(\"响应包含 code 和 message\", function () {",
+              "pm.test(\"响应符合成功信封\", function () {",
               "    pm.expect(json).to.have.property(\"code\");",
               "    pm.expect(json).to.have.property(\"message\");",
+              "    pm.expect(json.code).to.eql(0);",
+              "    pm.expect(json.message).to.be.a(\"string\");",
+              "});",
+              "// contract-shape: PUT /shop/cart/items/{productId}",
+              "pm.test(\"响应 data 符合接口字段契约\", function () {",
+              "    pm.expect(json.data).to.be.an(\"object\");",
+              "    pm.expect(json.data).to.have.property(\"totalQuantity\");",
+              "    pm.expect(json.data).to.have.property(\"totalAmount\");",
+              "    pm.expect(json.data).to.have.property(\"items\");",
               "});"
             ]
           }
@@ -349,6 +432,9 @@
           "script": {
             "type": "text/javascript",
             "exec": [
+              "pm.test(\"HTTP 状态码为 2xx\", function () {",
+              "    pm.expect(pm.response.code).to.be.within(200, 299);",
+              "});",
               "pm.test(\"响应 Content-Type 为 application/json\", function () {",
               "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
               "});",
@@ -356,9 +442,18 @@
               "pm.test(\"响应体是可解析的 JSON\", function () {",
               "    json = pm.response.json();",
               "});",
-              "pm.test(\"响应包含 code 和 message\", function () {",
+              "pm.test(\"响应符合成功信封\", function () {",
               "    pm.expect(json).to.have.property(\"code\");",
               "    pm.expect(json).to.have.property(\"message\");",
+              "    pm.expect(json.code).to.eql(0);",
+              "    pm.expect(json.message).to.be.a(\"string\");",
+              "});",
+              "// contract-shape: DELETE /shop/cart/items/{productId}",
+              "pm.test(\"响应 data 符合接口字段契约\", function () {",
+              "    pm.expect(json.data).to.be.an(\"object\");",
+              "    pm.expect(json.data).to.have.property(\"totalQuantity\");",
+              "    pm.expect(json.data).to.have.property(\"totalAmount\");",
+              "    pm.expect(json.data).to.have.property(\"items\");",
               "});"
             ]
           }
@@ -402,6 +497,16 @@
     {
       "key": "token",
       "value": "",
+      "type": "string"
+    },
+    {
+      "key": "account",
+      "value": "demo",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "123456",
       "type": "string"
     },
     {

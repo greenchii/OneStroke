@@ -25,6 +25,7 @@ CONTROLLER_DIR = (
 POSTMAN_SCHEMA = (
     "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 )
+BASE_URL = "http://localhost:8080/api"
 
 EXPECTED_COLLECTIONS = {
     "用户相关接口.postman_collection.json": 5,
@@ -66,6 +67,153 @@ PATH_VARIABLES = {
 }
 
 
+def request_spec(
+    name: str,
+    method: str,
+    path: str,
+    *,
+    query: dict[str, str] | None = None,
+    body: dict | None = None,
+    formdata: list[dict] | None = None,
+) -> dict:
+    return {
+        "name": name,
+        "method": method,
+        "path": path,
+        "query": query or {},
+        "body": body,
+        "formdata": formdata,
+    }
+
+
+RECORD_BODY = {
+    "title": "永字练习", "date": "2026-07-15", "course": "楷书 第3课",
+    "image": "https://cdn.example.com/practice/1.jpg",
+    "summary": "练习永字八法，横要有力度。", "teacherComment": "横画进步明显，继续保持。",
+}
+EXPECTED_REQUESTS: dict[str, list[dict]] = {
+    "用户相关接口.postman_collection.json": [
+        request_spec("注册", "POST", "/auth/register", body={"account": "xiaoming", "password": "123456", "name": "小明同学", "phone": "13800000000"}),
+        request_spec("登录", "POST", "/auth/login", body={"account": "{{account}}", "password": "{{password}}"}),
+        request_spec("获取当前用户", "GET", "/auth/me"),
+        request_spec("更新个人资料【待实现】", "PUT", "/users/me", body={"name": "王小明", "grade": "五年级", "school": "北京市范例小学", "email": "wangming@example.com", "notificationEnabled": True}),
+        request_spec("修改密码【待实现】", "PATCH", "/users/me/password", body={"oldPassword": "{{password}}", "newPassword": "654321", "confirmPassword": "654321"}),
+    ],
+    "首页统计与打卡接口.postman_collection.json": [
+        request_spec("获取学习概览", "GET", "/statistics/overview"),
+        request_spec("获取今日打卡状态", "GET", "/checkin/today"),
+        request_spec("执行打卡", "POST", "/checkin", body={"note": "完成楷书练习 20 分钟"}),
+        request_spec("获取打卡统计", "GET", "/checkin/stats"),
+    ],
+    "课程接口.postman_collection.json": [
+        request_spec("课程列表", "GET", "/courses", query={"keyword": "永字", "style": "楷书", "age": "6-12岁"}),
+        request_spec("课程详情", "GET", "/courses/{courseId}"),
+        request_spec("课程课时列表", "GET", "/courses/{courseId}/lessons"),
+    ],
+    "练字记录接口.postman_collection.json": [
+        request_spec("练字记录列表", "GET", "/practice/records"),
+        request_spec("新增练字记录", "POST", "/practice/records", body=RECORD_BODY),
+        request_spec("更新练字记录", "PUT", "/practice/records/{practiceRecordId}", body=RECORD_BODY),
+        request_spec("获取练习提示", "GET", "/practice/tips"),
+    ],
+    "作品接口.postman_collection.json": [
+        request_spec("我的作品列表", "GET", "/works"),
+        request_spec("上传作品信息", "POST", "/works", body={"title": "永字八法", "image": "https://cdn.example.com/work/1.jpg"}),
+        request_spec("删除作品", "DELETE", "/works/{workId}"),
+    ],
+    "交流社区接口.postman_collection.json": [
+        request_spec("帖子列表【待实现】", "GET", "/community/posts", query={"tab": "square", "keyword": "永字", "pageNum": "1", "pageSize": "10"}),
+        request_spec("发布帖子【待实现】", "POST", "/community/posts", body={"text": "今天练习横画，感觉比以前稳了。", "images": ["https://cdn.example.com/post/new.jpg"], "topicIds": [1]}),
+        request_spec("点赞或取消点赞【待实现】", "PUT", "/community/posts/{postId}/like", body={"liked": True}),
+        request_spec("帖子评论列表【待实现】", "GET", "/community/posts/{postId}/comments", query={"pageNum": "1", "pageSize": "10"}),
+        request_spec("热门话题【待实现】", "GET", "/community/topics/hot"),
+    ],
+    "消息与聊天接口.postman_collection.json": [
+        request_spec("通知列表【待实现】", "GET", "/notifications", query={"type": "all", "pageNum": "1", "pageSize": "10"}),
+        request_spec("标记单条通知已读【待实现】", "PUT", "/notifications/{notificationId}/read"),
+        request_spec("全部通知已读【待实现】", "PUT", "/notifications/read-all"),
+        request_spec("会话列表【待实现】", "GET", "/chat/conversations"),
+        request_spec("获取会话消息【待实现】", "GET", "/chat/conversations/{conversationId}/messages", query={"beforeId": "", "pageSize": "20"}),
+        request_spec("发送消息【待实现】", "POST", "/chat/conversations/{conversationId}/messages", body={"type": "text", "content": "好的！明天见", "image": None}),
+    ],
+    "作业与批改接口.postman_collection.json": [
+        request_spec("作业列表【待实现】", "GET", "/assignments", query={"status": "pending"}),
+        request_spec("作业详情【待实现】", "GET", "/assignments/{assignmentId}"),
+        request_spec("提交作业【待实现】", "POST", "/assignments/{assignmentId}/submissions", body={"images": ["https://cdn.example.com/assignment/1.jpg"], "note": "颜真卿多宝塔碑临摹"}),
+        request_spec("获取批改详情【待实现】", "GET", "/assignments/submissions/{submissionId}/correction"),
+    ],
+    "周边商城接口.postman_collection.json": [
+        request_spec("商品分类列表【待实现】", "GET", "/shop/categories"),
+        request_spec("商城横幅【待实现】", "GET", "/shop/banner"),
+        request_spec("商品列表【待实现】", "GET", "/shop/products", query={"category": "all", "featured": "true"}),
+        request_spec("获取购物车【待实现】", "GET", "/shop/cart"),
+        request_spec("加入购物车【待实现】", "POST", "/shop/cart/items", body={"productId": 1, "quantity": 1}),
+        request_spec("修改购物车数量【待实现】", "PUT", "/shop/cart/items/{productId}", body={"quantity": 3}),
+        request_spec("删除购物车商品【待实现】", "DELETE", "/shop/cart/items/{productId}"),
+    ],
+    "文件上传接口.postman_collection.json": [
+        request_spec("上传单个文件【待实现】", "POST", "/files", formdata=[{"key": "file", "type": "file", "src": []}, {"key": "scene", "value": "work", "type": "text"}]),
+    ],
+}
+EXPECTED_RESOURCE_VARIABLES = {
+    "用户相关接口.postman_collection.json": {},
+    "首页统计与打卡接口.postman_collection.json": {},
+    "课程接口.postman_collection.json": {"courseId": "1"},
+    "练字记录接口.postman_collection.json": {"practiceRecordId": "1"},
+    "作品接口.postman_collection.json": {"workId": "1"},
+    "交流社区接口.postman_collection.json": {"postId": "1"},
+    "消息与聊天接口.postman_collection.json": {"notificationId": "1", "conversationId": "1"},
+    "作业与批改接口.postman_collection.json": {"assignmentId": "1", "submissionId": "21"},
+    "周边商城接口.postman_collection.json": {"productId": "1"},
+    "文件上传接口.postman_collection.json": {},
+}
+
+EXPECTED_RESPONSE_SHAPES = {
+    ("POST", "/auth/register"): ("object", ("token", "user"), ()),
+    ("POST", "/auth/login"): ("object", ("token", "user"), ()),
+    ("GET", "/auth/me"): ("object", ("id", "name", "following", "followers", "works"), ()),
+    ("PUT", "/users/me"): ("object", ("id", "name"), ()),
+    ("PATCH", "/users/me/password"): ("null", (), ()),
+    ("GET", "/statistics/overview"): ("object", ("checkinDays", "studyHours", "level", "finished", "exp", "nextExp"), ()),
+    ("GET", "/checkin/today"): ("object", ("checked", "days"), ()),
+    ("POST", "/checkin"): ("object", ("checked", "days"), ()),
+    ("GET", "/checkin/stats"): ("object", ("continuousDays", "totalDays"), ()),
+    ("GET", "/courses"): ("array", (), ("id", "title", "glyph", "style", "age", "level", "lessons", "learned", "color", "teacher", "students", "rating", "desc")),
+    ("GET", "/courses/{courseId}"): ("object", ("id", "title", "lessons", "reviews", "benefits"), ()),
+    ("GET", "/courses/{courseId}/lessons"): ("array", (), ("id", "courseId", "title", "duration", "status", "glyph")),
+    ("GET", "/practice/records"): ("array", (), ("id", "title", "date", "course", "image", "summary", "teacherComment")),
+    ("POST", "/practice/records"): ("object", ("id", "title", "date", "course", "image", "summary", "teacherComment"), ()),
+    ("PUT", "/practice/records/{practiceRecordId}"): ("object", ("id", "title", "date", "course", "image", "summary", "teacherComment"), ()),
+    ("GET", "/practice/tips"): ("array", (), ()),
+    ("GET", "/works"): ("array", (), ("id", "title", "likes", "image")),
+    ("POST", "/works"): ("object", ("id", "title", "likes", "image"), ()),
+    ("DELETE", "/works/{workId}"): ("object", ("success", "id"), ()),
+    ("GET", "/community/posts"): ("object", ("total", "items"), ()),
+    ("POST", "/community/posts"): ("object", ("id", "authorId", "author", "createdAt", "text", "images", "likes", "liked", "comments"), ()),
+    ("PUT", "/community/posts/{postId}/like"): ("object", ("liked", "likes"), ()),
+    ("GET", "/community/posts/{postId}/comments"): ("object", ("items",), ()),
+    ("GET", "/community/topics/hot"): ("array", (), ("id", "name", "heat")),
+    ("GET", "/notifications"): ("object", ("unreadCount", "categoryCounts", "total", "items"), ()),
+    ("PUT", "/notifications/{notificationId}/read"): ("object", ("read",), ()),
+    ("PUT", "/notifications/read-all"): ("object", ("updated",), ()),
+    ("GET", "/chat/conversations"): ("array", (), ("id", "peerUser", "lastMessage", "lastMessageAt", "unreadCount")),
+    ("GET", "/chat/conversations/{conversationId}/messages"): ("array", (), ("id", "senderId", "type", "content", "image", "sentAt", "mine")),
+    ("POST", "/chat/conversations/{conversationId}/messages"): ("object", ("id", "senderId", "type", "content", "image", "sentAt", "mine"), ()),
+    ("GET", "/assignments"): ("array", (), ("id", "title", "requirements", "deadline", "status", "sampleImage", "sampleAuthor", "sampleTip")),
+    ("GET", "/assignments/{assignmentId}"): ("object", ("id", "title", "requirements", "deadline", "status", "submissions"), ()),
+    ("POST", "/assignments/{assignmentId}/submissions"): ("object", ("submissionId", "assignmentId", "submittedAt", "status"), ()),
+    ("GET", "/assignments/submissions/{submissionId}/correction"): ("object", ("submissionId", "studentName", "submittedAt", "image", "aiScore", "annotations", "teacher", "teacherComment"), ()),
+    ("GET", "/shop/categories"): ("array", (), ("key", "label", "icon")),
+    ("GET", "/shop/banner"): ("object", ("title", "subtitle", "image"), ()),
+    ("GET", "/shop/products"): ("array", (), ("id", "name", "category", "price", "image", "featured", "size", "stock")),
+    ("GET", "/shop/cart"): ("object", ("totalQuantity", "totalAmount", "items"), ()),
+    ("POST", "/shop/cart/items"): ("object", ("totalQuantity", "totalAmount", "items"), ()),
+    ("PUT", "/shop/cart/items/{productId}"): ("object", ("totalQuantity", "totalAmount", "items"), ()),
+    ("DELETE", "/shop/cart/items/{productId}"): ("object", ("totalQuantity", "totalAmount", "items"), ()),
+    ("POST", "/files"): ("object", ("url", "name", "size", "contentType"), ()),
+}
+
+
 def normalize_path(raw_url: str) -> str:
     """Return a documented path from a Postman raw URL."""
     path = raw_url.split("?", 1)[0].replace("{{baseUrl}}", "", 1)
@@ -103,6 +251,15 @@ def request_mapping(item: dict) -> tuple[str, str]:
     return method.upper(), request_path(item)
 
 
+def normalize_documented_path(path: str) -> str:
+    """Normalize a single-brace manifest path like a generated Postman URL."""
+    return re.sub(
+        r"\{([^{}]+)\}",
+        lambda match: "{" + PATH_VARIABLES.get(match.group(1), match.group(1)) + "}",
+        path,
+    )
+
+
 def assert_bearer_token(item: dict) -> None:
     auth = item["request"].get("auth")
     assert isinstance(auth, dict), f"request {item.get('name')!r} has no auth"
@@ -131,6 +288,119 @@ def assert_sets_token(item: dict) -> None:
     raise AssertionError(
         f"request {item.get('name')!r} must set collection variable 'token' in tests"
     )
+
+
+def test_source(item: dict) -> str:
+    events = [event for event in item.get("event", []) if event.get("listen") == "test"]
+    assert len(events) == 1, f"request {item.get('name')!r} must have exactly one test event"
+    script = events[0].get("script", {}).get("exec")
+    assert isinstance(script, list), f"request {item.get('name')!r} test script must be an array"
+    return "\n".join(script)
+
+
+def assert_request_contract(filename: str, item: dict, spec: dict) -> None:
+    actual = (item.get("name"), *request_mapping(item))
+    expected_path = normalize_documented_path(spec["path"])
+    expected = (spec["name"], spec["method"], expected_path)
+    assert actual == expected, (
+        f"{filename}: request manifest mismatch; expected {expected}, found {actual}"
+    )
+
+    request = item["request"]
+    url = request.get("url")
+    assert isinstance(url, dict), f"{filename}: {spec['name']} URL must be an object"
+    actual_query = {
+        entry.get("key"): entry.get("value") for entry in url.get("query", [])
+    }
+    assert len(url.get("query", [])) == len(actual_query), (
+        f"{filename}: {spec['name']} query contains duplicate keys"
+    )
+    assert actual_query == spec["query"], (
+        f"{filename}: {spec['name']} query mismatch; expected {spec['query']}, "
+        f"found {actual_query}"
+    )
+    expected_raw = "{{baseUrl}}" + re.sub(
+        r"\{([^{}]+)\}", r"{{\1}}", spec["path"]
+    )
+    if spec["query"]:
+        expected_raw += "?" + "&".join(
+            f"{key}={value}" for key, value in spec["query"].items()
+        )
+    assert url.get("raw") == expected_raw, (
+        f"{filename}: {spec['name']} raw URL mismatch"
+    )
+
+    body = request.get("body")
+    if spec["body"] is not None:
+        assert isinstance(body, dict) and body.get("mode") == "raw", (
+            f"{filename}: {spec['name']} must use a raw JSON body"
+        )
+        assert json.loads(body.get("raw", "")) == spec["body"], (
+            f"{filename}: {spec['name']} JSON body mismatch"
+        )
+        assert body.get("options") == {"raw": {"language": "json"}}, (
+            f"{filename}: {spec['name']} must identify the raw body as JSON"
+        )
+        assert request.get("header") == [
+            {"key": "Content-Type", "value": "application/json", "type": "text"}
+        ], f"{filename}: {spec['name']} JSON Content-Type header mismatch"
+    elif spec["formdata"] is not None:
+        assert isinstance(body, dict) and body.get("mode") == "formdata", (
+            f"{filename}: {spec['name']} must use multipart formdata"
+        )
+        assert body.get("formdata") == spec["formdata"], (
+            f"{filename}: {spec['name']} formdata mismatch"
+        )
+    else:
+        assert body is None, f"{filename}: {spec['name']} must not have a request body"
+
+    if spec["path"] in PUBLIC_PATHS:
+        assert request.get("auth") == {"type": "noauth"}, (
+            f"{filename}: {spec['name']} must use public noauth"
+        )
+    else:
+        assert_bearer_token(item)
+
+    source = test_source(item)
+    required_assertions = (
+        "pm.expect(pm.response.code).to.be.within(200, 299)",
+        'pm.expect(pm.response.headers.get("Content-Type")).to.include("application/json")',
+        "json = pm.response.json()",
+        "pm.expect(json.code).to.eql(0)",
+        'pm.expect(json.message).to.be.a("string")',
+        f"// contract-shape: {spec['method']} {spec['path']}",
+        'pm.test("响应 data 符合接口字段契约"',
+    )
+    missing = [marker for marker in required_assertions if marker not in source]
+    assert not missing, (
+        f"{filename}: {spec['name']} missing assertion semantics: {missing}"
+    )
+    shape_type, required_keys, item_required_keys = EXPECTED_RESPONSE_SHAPES[
+        (spec["method"], spec["path"])
+    ]
+    if shape_type == "null":
+        shape_assertions = ["pm.expect(json.data).to.eql(null)"]
+    else:
+        shape_assertions = [f'pm.expect(json.data).to.be.an("{shape_type}")']
+        shape_assertions.extend(
+            f'pm.expect(json.data).to.have.property("{key}")'
+            for key in required_keys
+        )
+        if item_required_keys:
+            shape_assertions.append("json.data.forEach(function (item)")
+            shape_assertions.extend(
+                f'pm.expect(item).to.have.property("{key}")'
+                for key in item_required_keys
+            )
+    missing_shapes = [marker for marker in shape_assertions if marker not in source]
+    assert not missing_shapes, (
+        f"{filename}: {spec['name']} missing endpoint shape assertions: "
+        f"{missing_shapes}"
+    )
+    if shape_type != "null":
+        assert "pm.expect(json.data).to.eql(null)" not in source, (
+            f"{filename}: {spec['name']} has a contradictory null data assertion"
+        )
 
 
 def controller_mappings() -> set[tuple[str, str]]:
@@ -165,6 +435,21 @@ def validate() -> None:
     assert COLLECTION_DIR.is_dir(), (
         f"missing Postman output directory: {COLLECTION_DIR.relative_to(ROOT)}"
     )
+    assert set(EXPECTED_REQUESTS) == set(EXPECTED_COLLECTIONS), (
+        "request manifest collection filenames are incomplete"
+    )
+    manifest_requests = [
+        spec for specs in EXPECTED_REQUESTS.values() for spec in specs
+    ]
+    assert len(manifest_requests) == EXPECTED_REQUEST_COUNT, (
+        f"request manifest must contain exactly {EXPECTED_REQUEST_COUNT} requests"
+    )
+    manifest_shape_keys = {
+        (spec["method"], spec["path"]) for spec in manifest_requests
+    }
+    assert manifest_shape_keys == set(EXPECTED_RESPONSE_SHAPES), (
+        "response-shape manifest must exactly cover the request manifest"
+    )
 
     expected_filenames = set(EXPECTED_COLLECTIONS)
     discovered_filenames = {
@@ -198,21 +483,42 @@ def validate() -> None:
 
         variables = collection.get("variable")
         assert isinstance(variables, list), f"{filename} variable must be an array"
-        variable_keys = {entry.get("key") for entry in variables}
-        assert {"baseUrl", "token"} <= variable_keys, (
-            f"{filename} must define baseUrl and token variables"
+        assert all(entry.get("type") == "string" for entry in variables), (
+            f"{filename} collection variables must all be strings"
+        )
+        variable_values = {entry.get("key"): entry.get("value") for entry in variables}
+        assert len(variable_values) == len(variables), (
+            f"{filename} collection variables contain duplicate keys"
+        )
+        expected_variables = {
+            "baseUrl": BASE_URL,
+            "token": "",
+            "account": "demo",
+            "password": "123456",
+            **EXPECTED_RESOURCE_VARIABLES[filename],
+        }
+        assert variable_values == expected_variables, (
+            f"{filename} variables mismatch; baseUrl and standalone credentials "
+            f"must be exact: expected {expected_variables}, found {variable_values}"
         )
 
-        for item in requests:
+        specs = EXPECTED_REQUESTS[filename]
+        assert len(specs) == len(requests)
+        for item, spec in zip(requests, specs):
+            assert_request_contract(filename, item, spec)
             mapping = request_mapping(item)
             all_mappings.add(mapping)
-            if mapping[1] not in PUBLIC_PATHS:
-                assert_bearer_token(item)
 
         all_items.extend(requests)
 
     assert len(all_items) == EXPECTED_REQUEST_COUNT, (
         f"expected {EXPECTED_REQUEST_COUNT} requests, found {len(all_items)}"
+    )
+    manifest_keys = [
+        (item.get("name"), *request_mapping(item)) for item in all_items
+    ]
+    assert len(manifest_keys) == len(set(manifest_keys)), (
+        "request manifest contains duplicate or substituted requests"
     )
     assert REQUIRED_MAPPINGS <= all_mappings, (
         f"missing required mappings: {sorted(REQUIRED_MAPPINGS - all_mappings)}"
@@ -244,8 +550,9 @@ def validate() -> None:
 
     print(
         f"Validated {len(EXPECTED_COLLECTIONS)} collections, "
-        f"{len(all_items)} requests, and "
-        f"{len(current_controller_mappings)} controller mappings."
+        f"{len(all_items)} requests, "
+        f"{len(current_controller_mappings)} implemented controller mappings covered, "
+        f"and {len(pending_items)} planned markers."
     )
 
 

@@ -17,6 +17,53 @@ POSTMAN_SCHEMA = (
 BASE_URL = "http://localhost:8080/api"
 PUBLIC_PATHS = {"/auth/register", "/auth/login"}
 
+# Response shapes are keyed by the documented method/path contract. Optional
+# fields are intentionally omitted: these checks only require documented keys.
+RESPONSE_SHAPES: dict[tuple[str, str], tuple[str, tuple[str, ...], tuple[str, ...]]] = {
+    ("POST", "/auth/register"): ("object", ("token", "user"), ()),
+    ("POST", "/auth/login"): ("object", ("token", "user"), ()),
+    ("GET", "/auth/me"): ("object", ("id", "name", "following", "followers", "works"), ()),
+    ("PUT", "/users/me"): ("object", ("id", "name"), ()),
+    ("PATCH", "/users/me/password"): ("null", (), ()),
+    ("GET", "/statistics/overview"): ("object", ("checkinDays", "studyHours", "level", "finished", "exp", "nextExp"), ()),
+    ("GET", "/checkin/today"): ("object", ("checked", "days"), ()),
+    ("POST", "/checkin"): ("object", ("checked", "days"), ()),
+    ("GET", "/checkin/stats"): ("object", ("continuousDays", "totalDays"), ()),
+    ("GET", "/courses"): ("array", (), ("id", "title", "glyph", "style", "age", "level", "lessons", "learned", "color", "teacher", "students", "rating", "desc")),
+    ("GET", "/courses/{courseId}"): ("object", ("id", "title", "lessons", "reviews", "benefits"), ()),
+    ("GET", "/courses/{courseId}/lessons"): ("array", (), ("id", "courseId", "title", "duration", "status", "glyph")),
+    ("GET", "/practice/records"): ("array", (), ("id", "title", "date", "course", "image", "summary", "teacherComment")),
+    ("POST", "/practice/records"): ("object", ("id", "title", "date", "course", "image", "summary", "teacherComment"), ()),
+    ("PUT", "/practice/records/{practiceRecordId}"): ("object", ("id", "title", "date", "course", "image", "summary", "teacherComment"), ()),
+    ("GET", "/practice/tips"): ("array", (), ()),
+    ("GET", "/works"): ("array", (), ("id", "title", "likes", "image")),
+    ("POST", "/works"): ("object", ("id", "title", "likes", "image"), ()),
+    ("DELETE", "/works/{workId}"): ("object", ("success", "id"), ()),
+    ("GET", "/community/posts"): ("object", ("total", "items"), ()),
+    ("POST", "/community/posts"): ("object", ("id", "authorId", "author", "createdAt", "text", "images", "likes", "liked", "comments"), ()),
+    ("PUT", "/community/posts/{postId}/like"): ("object", ("liked", "likes"), ()),
+    ("GET", "/community/posts/{postId}/comments"): ("object", ("items",), ()),
+    ("GET", "/community/topics/hot"): ("array", (), ("id", "name", "heat")),
+    ("GET", "/notifications"): ("object", ("unreadCount", "categoryCounts", "total", "items"), ()),
+    ("PUT", "/notifications/{notificationId}/read"): ("object", ("read",), ()),
+    ("PUT", "/notifications/read-all"): ("object", ("updated",), ()),
+    ("GET", "/chat/conversations"): ("array", (), ("id", "peerUser", "lastMessage", "lastMessageAt", "unreadCount")),
+    ("GET", "/chat/conversations/{conversationId}/messages"): ("array", (), ("id", "senderId", "type", "content", "image", "sentAt", "mine")),
+    ("POST", "/chat/conversations/{conversationId}/messages"): ("object", ("id", "senderId", "type", "content", "image", "sentAt", "mine"), ()),
+    ("GET", "/assignments"): ("array", (), ("id", "title", "requirements", "deadline", "status", "sampleImage", "sampleAuthor", "sampleTip")),
+    ("GET", "/assignments/{assignmentId}"): ("object", ("id", "title", "requirements", "deadline", "status", "submissions"), ()),
+    ("POST", "/assignments/{assignmentId}/submissions"): ("object", ("submissionId", "assignmentId", "submittedAt", "status"), ()),
+    ("GET", "/assignments/submissions/{submissionId}/correction"): ("object", ("submissionId", "studentName", "submittedAt", "image", "aiScore", "annotations", "teacher", "teacherComment"), ()),
+    ("GET", "/shop/categories"): ("array", (), ("key", "label", "icon")),
+    ("GET", "/shop/banner"): ("object", ("title", "subtitle", "image"), ()),
+    ("GET", "/shop/products"): ("array", (), ("id", "name", "category", "price", "image", "featured", "size", "stock")),
+    ("GET", "/shop/cart"): ("object", ("totalQuantity", "totalAmount", "items"), ()),
+    ("POST", "/shop/cart/items"): ("object", ("totalQuantity", "totalAmount", "items"), ()),
+    ("PUT", "/shop/cart/items/{productId}"): ("object", ("totalQuantity", "totalAmount", "items"), ()),
+    ("DELETE", "/shop/cart/items/{productId}"): ("object", ("totalQuantity", "totalAmount", "items"), ()),
+    ("POST", "/files"): ("object", ("url", "name", "size", "contentType"), ()),
+}
+
 
 def _postman_path(path: str) -> str:
     """Replace documented ``{name}`` path parameters with Postman variables."""
@@ -35,8 +82,13 @@ def _test_script(
     implemented: bool,
     tests: list[str] | None,
     save: dict[str, str] | None,
+    shape: tuple[str, tuple[str, ...], tuple[str, ...]],
+    shape_marker: str,
 ) -> list[str]:
     script = [
+        'pm.test("HTTP 状态码为 2xx", function () {',
+        "    pm.expect(pm.response.code).to.be.within(200, 299);",
+        "});",
         'pm.test("响应 Content-Type 为 application/json", function () {',
         '    pm.expect(pm.response.headers.get("Content-Type")).to.include("application/json");',
         "});",
@@ -44,27 +96,41 @@ def _test_script(
         'pm.test("响应体是可解析的 JSON", function () {',
         "    json = pm.response.json();",
         "});",
-        'pm.test("响应包含 code 和 message", function () {',
+        'pm.test("响应符合成功信封", function () {',
         '    pm.expect(json).to.have.property("code");',
         '    pm.expect(json).to.have.property("message");',
+        "    pm.expect(json.code).to.eql(0);",
+        '    pm.expect(json.message).to.be.a("string");',
         "});",
     ]
-    if implemented:
-        script.extend(
-            [
-                'pm.test("2xx 响应的业务 code 为 0", function () {',
-                "    if (pm.response.code >= 200 && pm.response.code < 300) {",
-                "        pm.expect(json.code).to.eql(0);",
-                "    }",
-                "});",
-            ]
-        )
+    data_type, required_keys, item_required_keys = shape
+    script.extend([
+        f"// contract-shape: {shape_marker}",
+        'pm.test("响应 data 符合接口字段契约", function () {',
+    ])
+    if data_type == "null":
+        script.append("    pm.expect(json.data).to.eql(null);")
+    elif data_type == "array":
+        script.append('    pm.expect(json.data).to.be.an("array");')
+    else:
+        script.append('    pm.expect(json.data).to.be.an("object");')
+    for key in required_keys:
+        script.append(f'    pm.expect(json.data).to.have.property("{key}");')
+    if item_required_keys:
+        script.extend([
+            "    json.data.forEach(function (item) {",
+            '        pm.expect(item).to.be.an("object");',
+        ])
+        for key in item_required_keys:
+            script.append(f'        pm.expect(item).to.have.property("{key}");')
+        script.extend(["    });"])
+    script.append("});")
     script.extend(tests or [])
     for save_index, (variable, expression) in enumerate((save or {}).items()):
         if variable == "token" and expression == "json.data.token":
             script.extend(
                 [
-                    "if (json.code === 0 && json.data && json.data.token) {",
+                    "if (json && json.code === 0 && json.data && json.data.token) {",
                     f'    pm.collectionVariables.set("{variable}", {expression});',
                     "}",
                 ]
@@ -77,7 +143,7 @@ def _test_script(
                     f"    try {{ return {expression}; }} catch (_error) {{ return undefined; }}",
                     "})();",
                     (
-                        f"if (json.code === 0 && {saved_value} !== undefined "
+                        f"if (json && json.code === 0 && {saved_value} !== undefined "
                         f"&& {saved_value} !== null) {{"
                     ),
                     f'    pm.collectionVariables.set("{variable}", {saved_value});',
@@ -100,6 +166,9 @@ def build_request(
     save: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Build one Postman v2.1 request item from a compact request spec."""
+    method = method.upper()
+    shape_key = (method, path)
+    assert shape_key in RESPONSE_SHAPES, f"missing response shape for {shape_key}"
     postman_path = _postman_path(path)
     query_entries = _query_entries(query)
     raw_url = "{{baseUrl}}" + postman_path
@@ -128,7 +197,7 @@ def build_request(
         }
 
     request: dict[str, Any] = {
-        "method": method.upper(),
+        "method": method,
         "header": [],
         "auth": auth,
         "url": url,
@@ -157,7 +226,10 @@ def build_request(
                 "listen": "test",
                 "script": {
                     "type": "text/javascript",
-                    "exec": _test_script(implemented, tests, save),
+                    "exec": _test_script(
+                        implemented, tests, save, RESPONSE_SHAPES[shape_key],
+                        f"{method} {path}",
+                    ),
                 },
             }
         ],
@@ -171,7 +243,12 @@ def build_collection(
     variables: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build a Postman v2.1 collection with common variables."""
-    collection_variables: dict[str, Any] = {"baseUrl": BASE_URL, "token": ""}
+    collection_variables: dict[str, Any] = {
+        "baseUrl": BASE_URL,
+        "token": "",
+        "account": "demo",
+        "password": "123456",
+    }
     collection_variables.update(variables or {})
     return {
         "info": {"name": name, "schema": POSTMAN_SCHEMA},
@@ -440,13 +517,6 @@ def work_collection() -> dict[str, Any]:
             "DELETE",
             "/works/{workId}",
             True,
-            tests=[
-                'pm.test("删除作品成功时 data 为空", function () {',
-                "    if (json.code === 0) {",
-                "        pm.expect(json.data).to.eql(null);",
-                "    }",
-                "});",
-            ],
         ),
     ]
     return build_collection("作品接口", requests, variables={"workId": "1"})
