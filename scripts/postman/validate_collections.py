@@ -40,8 +40,8 @@ EXPECTED_COLLECTIONS = {
     "文件上传接口.postman_collection.json": 1,
 }
 EXPECTED_REQUEST_COUNT = 42
-EXPECTED_CONTROLLER_COUNT = 17
-EXPECTED_PENDING_COUNT = 25
+EXPECTED_CONTROLLER_COUNT = 18
+EXPECTED_PENDING_COUNT = 24
 PUBLIC_PATHS = {"/auth/login", "/auth/register"}
 REQUIRED_MAPPINGS = {
     ("POST", "/auth/login"),
@@ -152,7 +152,7 @@ EXPECTED_REQUESTS: dict[str, list[dict]] = {
         request_spec("删除购物车商品【待实现】", "DELETE", "/shop/cart/items/{productId}"),
     ],
     "文件上传接口.postman_collection.json": [
-        request_spec("上传单个文件【待实现】", "POST", "/files", formdata=[{"key": "file", "type": "file", "src": []}, {"key": "scene", "value": "work", "type": "text"}]),
+        request_spec("上传单个文件", "POST", "/files", formdata=[{"key": "file", "type": "file", "src": []}, {"key": "scene", "value": "work", "type": "text"}]),
     ],
 }
 EXPECTED_RESOURCE_VARIABLES = {

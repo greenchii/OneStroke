@@ -743,10 +743,10 @@ def shop_collection() -> dict[str, Any]:
 def file_upload_collection() -> dict[str, Any]:
     requests = [
         build_request(
-            "上传单个文件【待实现】",
+            "上传单个文件",
             "POST",
             "/files",
-            False,
+            True,
             formdata=[
                 {"key": "file", "type": "file", "src": []},
                 {"key": "scene", "value": "work", "type": "text"},

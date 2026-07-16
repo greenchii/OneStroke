@@ -5,7 +5,7 @@
   },
   "item": [
     {
-      "name": "上传单个文件【待实现】",
+      "name": "上传单个文件",
       "event": [
         {
           "listen": "test",
@@ -62,7 +62,7 @@
             "files"
           ]
         },
-        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。",
+        "description": "接口已在当前后端实现。",
         "body": {
           "mode": "formdata",
           "formdata": [

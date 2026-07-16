@@ -130,6 +130,16 @@ class StrengthenedContractTests(unittest.TestCase):
         self.assertIn('pm.expect(json.data).to.have.property("success")', source)
         self.assertNotIn("data 为空", source)
 
+    def test_file_upload_is_an_implemented_multipart_contract(self) -> None:
+        item = generator.file_upload_collection()["item"][0]
+        self.assertEqual(item["name"], "上传单个文件")
+        self.assertEqual(item["request"]["method"], "POST")
+        self.assertEqual(item["request"]["url"]["raw"], "{{baseUrl}}/files")
+        self.assertEqual(item["request"]["body"]["mode"], "formdata")
+        self.assertEqual(
+            item["request"]["description"], "接口已在当前后端实现。"
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
