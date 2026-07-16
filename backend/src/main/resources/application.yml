@@ -29,3 +29,10 @@ app:
   jwt:
     secret: ${JWT_SECRET:onestroke-development-secret-key-change-me-please-32bytes}
     expiration-minutes: 10080
+  oss:
+    access-key-id: ${ALIYUN_OSS_ACCESS_KEY_ID:}
+    access-key-secret: ${ALIYUN_OSS_ACCESS_KEY_SECRET:}
+    region: ${ALIYUN_OSS_REGION:cn-shanghai}
+    endpoint: ${ALIYUN_OSS_ENDPOINT:oss-cn-shanghai.aliyuncs.com}
+    bucket: ${ALIYUN_OSS_BUCKET:2026summer}
+    public-base-url: ${ALIYUN_OSS_PUBLIC_BASE_URL:https://2026summer.oss-cn-shanghai.aliyuncs.com/}
