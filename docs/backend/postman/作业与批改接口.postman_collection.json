@@ -1,0 +1,249 @@
+{
+  "info": {
+    "name": "作业与批改接口",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "作业列表【待实现】",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/assignments?status=pending",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "assignments"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "pending"
+            }
+          ]
+        },
+        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。"
+      }
+    },
+    {
+      "name": "作业详情【待实现】",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/assignments/{{assignmentId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "assignments",
+            "{{assignmentId}}"
+          ]
+        },
+        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。"
+      }
+    },
+    {
+      "name": "提交作业【待实现】",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/assignments/{{assignmentId}}/submissions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "assignments",
+            "{{assignmentId}}",
+            "submissions"
+          ]
+        },
+        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"images\": [\n    \"https://cdn.example.com/assignment/1.jpg\"\n  ],\n  \"note\": \"颜真卿多宝塔碑临摹\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "获取批改详情【待实现】",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/assignments/submissions/{{submissionId}}/correction",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "assignments",
+            "submissions",
+            "{{submissionId}}",
+            "correction"
+          ]
+        },
+        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。"
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "assignmentId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "submissionId",
+      "value": "21",
+      "type": "string"
+    }
+  ]
+}

@@ -93,6 +93,7 @@ def build_request(
     path: str,
     implemented: bool,
     body: dict[str, Any] | None = None,
+    formdata: list[dict[str, Any]] | None = None,
     query: Any = None,
     variables: list[dict[str, Any]] | None = None,
     tests: list[str] | None = None,
@@ -146,6 +147,8 @@ def build_request(
             "raw": json.dumps(body, ensure_ascii=False, indent=2),
             "options": {"raw": {"language": "json"}},
         }
+    elif formdata is not None:
+        request["body"] = {"mode": "formdata", "formdata": formdata}
 
     return {
         "name": name,
@@ -449,12 +452,208 @@ def work_collection() -> dict[str, Any]:
     return build_collection("作品接口", requests, variables={"workId": "1"})
 
 
+def community_collection() -> dict[str, Any]:
+    requests = [
+        build_request(
+            "帖子列表【待实现】",
+            "GET",
+            "/community/posts",
+            False,
+            query={
+                "tab": "square",
+                "keyword": "永字",
+                "pageNum": "1",
+                "pageSize": "10",
+            },
+        ),
+        build_request(
+            "发布帖子【待实现】",
+            "POST",
+            "/community/posts",
+            False,
+            body={
+                "text": "今天练习横画，感觉比以前稳了。",
+                "images": ["https://cdn.example.com/post/new.jpg"],
+                "topicIds": [1],
+            },
+        ),
+        build_request(
+            "点赞或取消点赞【待实现】",
+            "PUT",
+            "/community/posts/{postId}/like",
+            False,
+            body={"liked": True},
+        ),
+        build_request(
+            "帖子评论列表【待实现】",
+            "GET",
+            "/community/posts/{postId}/comments",
+            False,
+            query={"pageNum": "1", "pageSize": "10"},
+        ),
+        build_request(
+            "热门话题【待实现】",
+            "GET",
+            "/community/topics/hot",
+            False,
+        ),
+    ]
+    return build_collection("交流社区接口", requests, variables={"postId": "1"})
+
+
+def notification_chat_collection() -> dict[str, Any]:
+    requests = [
+        build_request(
+            "通知列表【待实现】",
+            "GET",
+            "/notifications",
+            False,
+            query={"type": "all", "pageNum": "1", "pageSize": "10"},
+        ),
+        build_request(
+            "标记单条通知已读【待实现】",
+            "PUT",
+            "/notifications/{notificationId}/read",
+            False,
+        ),
+        build_request(
+            "全部通知已读【待实现】",
+            "PUT",
+            "/notifications/read-all",
+            False,
+        ),
+        build_request(
+            "会话列表【待实现】",
+            "GET",
+            "/chat/conversations",
+            False,
+        ),
+        build_request(
+            "获取会话消息【待实现】",
+            "GET",
+            "/chat/conversations/{conversationId}/messages",
+            False,
+            query={"beforeId": "", "pageSize": "20"},
+        ),
+        build_request(
+            "发送消息【待实现】",
+            "POST",
+            "/chat/conversations/{conversationId}/messages",
+            False,
+            body={"type": "text", "content": "好的！明天见", "image": None},
+        ),
+    ]
+    return build_collection(
+        "消息与聊天接口",
+        requests,
+        variables={"notificationId": "1", "conversationId": "1"},
+    )
+
+
+def assignment_collection() -> dict[str, Any]:
+    requests = [
+        build_request(
+            "作业列表【待实现】",
+            "GET",
+            "/assignments",
+            False,
+            query={"status": "pending"},
+        ),
+        build_request(
+            "作业详情【待实现】",
+            "GET",
+            "/assignments/{assignmentId}",
+            False,
+        ),
+        build_request(
+            "提交作业【待实现】",
+            "POST",
+            "/assignments/{assignmentId}/submissions",
+            False,
+            body={
+                "images": ["https://cdn.example.com/assignment/1.jpg"],
+                "note": "颜真卿多宝塔碑临摹",
+            },
+        ),
+        build_request(
+            "获取批改详情【待实现】",
+            "GET",
+            "/assignments/submissions/{submissionId}/correction",
+            False,
+        ),
+    ]
+    return build_collection(
+        "作业与批改接口",
+        requests,
+        variables={"assignmentId": "1", "submissionId": "21"},
+    )
+
+
+def shop_collection() -> dict[str, Any]:
+    requests = [
+        build_request(
+            "商品分类列表【待实现】", "GET", "/shop/categories", False
+        ),
+        build_request("商城横幅【待实现】", "GET", "/shop/banner", False),
+        build_request(
+            "商品列表【待实现】",
+            "GET",
+            "/shop/products",
+            False,
+            query={"category": "all", "featured": "true"},
+        ),
+        build_request("获取购物车【待实现】", "GET", "/shop/cart", False),
+        build_request(
+            "加入购物车【待实现】",
+            "POST",
+            "/shop/cart/items",
+            False,
+            body={"productId": 1, "quantity": 1},
+        ),
+        build_request(
+            "修改购物车数量【待实现】",
+            "PUT",
+            "/shop/cart/items/{productId}",
+            False,
+            body={"quantity": 3},
+        ),
+        build_request(
+            "删除购物车商品【待实现】",
+            "DELETE",
+            "/shop/cart/items/{productId}",
+            False,
+        ),
+    ]
+    return build_collection("周边商城接口", requests, variables={"productId": "1"})
+
+
+def file_upload_collection() -> dict[str, Any]:
+    requests = [
+        build_request(
+            "上传单个文件【待实现】",
+            "POST",
+            "/files",
+            False,
+            formdata=[
+                {"key": "file", "type": "file", "src": []},
+                {"key": "scene", "value": "work", "type": "text"},
+            ],
+        )
+    ]
+    return build_collection("文件上传接口", requests)
+
+
 COLLECTION_BUILDERS = {
     "用户相关接口": user_collection,
     "首页统计与打卡接口": statistics_checkin_collection,
     "课程接口": course_collection,
     "练字记录接口": practice_collection,
     "作品接口": work_collection,
+    "交流社区接口": community_collection,
+    "消息与聊天接口": notification_chat_collection,
+    "作业与批改接口": assignment_collection,
+    "周边商城接口": shop_collection,
+    "文件上传接口": file_upload_collection,
 }
 
 

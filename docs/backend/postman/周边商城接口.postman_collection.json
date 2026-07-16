@@ -1,0 +1,413 @@
+{
+  "info": {
+    "name": "周边商城接口",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "商品分类列表【待实现】",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/shop/categories",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "shop",
+            "categories"
+          ]
+        },
+        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。"
+      }
+    },
+    {
+      "name": "商城横幅【待实现】",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/shop/banner",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "shop",
+            "banner"
+          ]
+        },
+        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。"
+      }
+    },
+    {
+      "name": "商品列表【待实现】",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/shop/products?category=all&featured=true",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "shop",
+            "products"
+          ],
+          "query": [
+            {
+              "key": "category",
+              "value": "all"
+            },
+            {
+              "key": "featured",
+              "value": "true"
+            }
+          ]
+        },
+        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。"
+      }
+    },
+    {
+      "name": "获取购物车【待实现】",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/shop/cart",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "shop",
+            "cart"
+          ]
+        },
+        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。"
+      }
+    },
+    {
+      "name": "加入购物车【待实现】",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/shop/cart/items",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "shop",
+            "cart",
+            "items"
+          ]
+        },
+        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"productId\": 1,\n  \"quantity\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "修改购物车数量【待实现】",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/shop/cart/items/{{productId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "shop",
+            "cart",
+            "items",
+            "{{productId}}"
+          ]
+        },
+        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"quantity\": 3\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "删除购物车商品【待实现】",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/shop/cart/items/{{productId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "shop",
+            "cart",
+            "items",
+            "{{productId}}"
+          ]
+        },
+        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。"
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "productId",
+      "value": "1",
+      "type": "string"
+    }
+  ]
+}

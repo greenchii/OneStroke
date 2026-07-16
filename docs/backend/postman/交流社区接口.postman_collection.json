@@ -1,0 +1,333 @@
+{
+  "info": {
+    "name": "交流社区接口",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "帖子列表【待实现】",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/community/posts?tab=square&keyword=永字&pageNum=1&pageSize=10",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "community",
+            "posts"
+          ],
+          "query": [
+            {
+              "key": "tab",
+              "value": "square"
+            },
+            {
+              "key": "keyword",
+              "value": "永字"
+            },
+            {
+              "key": "pageNum",
+              "value": "1"
+            },
+            {
+              "key": "pageSize",
+              "value": "10"
+            }
+          ]
+        },
+        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。"
+      }
+    },
+    {
+      "name": "发布帖子【待实现】",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/community/posts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "community",
+            "posts"
+          ]
+        },
+        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"今天练习横画，感觉比以前稳了。\",\n  \"images\": [\n    \"https://cdn.example.com/post/new.jpg\"\n  ],\n  \"topicIds\": [\n    1\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "点赞或取消点赞【待实现】",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/community/posts/{{postId}}/like",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "community",
+            "posts",
+            "{{postId}}",
+            "like"
+          ]
+        },
+        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"liked\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "帖子评论列表【待实现】",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/community/posts/{{postId}}/comments?pageNum=1&pageSize=10",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "community",
+            "posts",
+            "{{postId}}",
+            "comments"
+          ],
+          "query": [
+            {
+              "key": "pageNum",
+              "value": "1"
+            },
+            {
+              "key": "pageSize",
+              "value": "10"
+            }
+          ]
+        },
+        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。"
+      }
+    },
+    {
+      "name": "热门话题【待实现】",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/community/topics/hot",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "community",
+            "topics",
+            "hot"
+          ]
+        },
+        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。"
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "postId",
+      "value": "1",
+      "type": "string"
+    }
+  ]
+}
