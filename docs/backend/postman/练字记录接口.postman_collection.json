@@ -1,0 +1,290 @@
+{
+  "info": {
+    "name": "练字记录接口",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "练字记录列表",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});",
+              "pm.test(\"2xx 响应的业务 code 为 0\", function () {",
+              "    if (pm.response.code >= 200 && pm.response.code < 300) {",
+              "        pm.expect(json.code).to.eql(0);",
+              "    }",
+              "});",
+              "pm.test(\"练字记录 data 为数组\", function () {",
+              "    pm.expect(json.data).to.be.an(\"array\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/practice/records",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "practice",
+            "records"
+          ]
+        },
+        "description": "接口已在当前后端实现。"
+      }
+    },
+    {
+      "name": "新增练字记录",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});",
+              "pm.test(\"2xx 响应的业务 code 为 0\", function () {",
+              "    if (pm.response.code >= 200 && pm.response.code < 300) {",
+              "        pm.expect(json.code).to.eql(0);",
+              "    }",
+              "});",
+              "pm.test(\"新增练字记录返回对象\", function () {",
+              "    pm.expect(json.data).to.be.an(\"object\");",
+              "});",
+              "const savedValue0 = (() => {",
+              "    try { return json.data.id; } catch (_error) { return undefined; }",
+              "})();",
+              "if (json.code === 0 && savedValue0 !== undefined && savedValue0 !== null) {",
+              "    pm.collectionVariables.set(\"practiceRecordId\", savedValue0);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/practice/records",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "practice",
+            "records"
+          ]
+        },
+        "description": "接口已在当前后端实现。",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"永字练习\",\n  \"date\": \"2026-07-15\",\n  \"course\": \"楷书 第3课\",\n  \"image\": \"https://cdn.example.com/practice/1.jpg\",\n  \"summary\": \"练习永字八法，横要有力度。\",\n  \"teacherComment\": \"横画进步明显，继续保持。\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "更新练字记录",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});",
+              "pm.test(\"2xx 响应的业务 code 为 0\", function () {",
+              "    if (pm.response.code >= 200 && pm.response.code < 300) {",
+              "        pm.expect(json.code).to.eql(0);",
+              "    }",
+              "});",
+              "pm.test(\"更新练字记录返回对象\", function () {",
+              "    pm.expect(json.data).to.be.an(\"object\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/practice/records/{{practiceRecordId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "practice",
+            "records",
+            "{{practiceRecordId}}"
+          ]
+        },
+        "description": "接口已在当前后端实现。",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"永字练习\",\n  \"date\": \"2026-07-15\",\n  \"course\": \"楷书 第3课\",\n  \"image\": \"https://cdn.example.com/practice/1.jpg\",\n  \"summary\": \"练习永字八法，横要有力度。\",\n  \"teacherComment\": \"横画进步明显，继续保持。\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "获取练习提示",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});",
+              "pm.test(\"2xx 响应的业务 code 为 0\", function () {",
+              "    if (pm.response.code >= 200 && pm.response.code < 300) {",
+              "        pm.expect(json.code).to.eql(0);",
+              "    }",
+              "});",
+              "pm.test(\"练习提示 data 为数组\", function () {",
+              "    pm.expect(json.data).to.be.an(\"array\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/practice/tips",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "practice",
+            "tips"
+          ]
+        },
+        "description": "接口已在当前后端实现。"
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "practiceRecordId",
+      "value": "1",
+      "type": "string"
+    }
+  ]
+}

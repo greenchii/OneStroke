@@ -1,0 +1,268 @@
+{
+  "info": {
+    "name": "首页统计与打卡接口",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "获取学习概览",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});",
+              "pm.test(\"2xx 响应的业务 code 为 0\", function () {",
+              "    if (pm.response.code >= 200 && pm.response.code < 300) {",
+              "        pm.expect(json.code).to.eql(0);",
+              "    }",
+              "});",
+              "pm.test(\"学习概览字段均为数字\", function () {",
+              "    const fields = [\"checkinDays\", \"studyHours\", \"level\", \"finished\", \"exp\", \"nextExp\"];",
+              "    fields.forEach(function (field) {",
+              "        pm.expect(json.data[field]).to.be.a(\"number\");",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/statistics/overview",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "statistics",
+            "overview"
+          ]
+        },
+        "description": "接口已在当前后端实现。"
+      }
+    },
+    {
+      "name": "获取今日打卡状态",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});",
+              "pm.test(\"2xx 响应的业务 code 为 0\", function () {",
+              "    if (pm.response.code >= 200 && pm.response.code < 300) {",
+              "        pm.expect(json.code).to.eql(0);",
+              "    }",
+              "});",
+              "pm.test(\"打卡状态包含 checked 和 days\", function () {",
+              "    pm.expect(json.data.checked).to.be.a(\"boolean\");",
+              "    pm.expect(json.data.days).to.be.a(\"number\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/checkin/today",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "checkin",
+            "today"
+          ]
+        },
+        "description": "接口已在当前后端实现。"
+      }
+    },
+    {
+      "name": "执行打卡",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});",
+              "pm.test(\"2xx 响应的业务 code 为 0\", function () {",
+              "    if (pm.response.code >= 200 && pm.response.code < 300) {",
+              "        pm.expect(json.code).to.eql(0);",
+              "    }",
+              "});",
+              "pm.test(\"打卡状态包含 checked 和 days\", function () {",
+              "    pm.expect(json.data.checked).to.be.a(\"boolean\");",
+              "    pm.expect(json.data.days).to.be.a(\"number\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/checkin",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "checkin"
+          ]
+        },
+        "description": "接口已在当前后端实现。",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"note\": \"完成楷书练习 20 分钟\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "获取打卡统计",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应包含 code 和 message\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "});",
+              "pm.test(\"2xx 响应的业务 code 为 0\", function () {",
+              "    if (pm.response.code >= 200 && pm.response.code < 300) {",
+              "        pm.expect(json.code).to.eql(0);",
+              "    }",
+              "});",
+              "pm.test(\"打卡统计字段均为数字\", function () {",
+              "    pm.expect(json.data.continuousDays).to.be.a(\"number\");",
+              "    pm.expect(json.data.totalDays).to.be.a(\"number\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/checkin/stats",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "checkin",
+            "stats"
+          ]
+        },
+        "description": "接口已在当前后端实现。"
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

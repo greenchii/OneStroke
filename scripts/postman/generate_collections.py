@@ -247,7 +247,215 @@ def user_collection() -> dict[str, Any]:
     )
 
 
-COLLECTION_BUILDERS = {"用户相关接口": user_collection}
+def statistics_checkin_collection() -> dict[str, Any]:
+    checkin_tests = [
+        'pm.test("打卡状态包含 checked 和 days", function () {',
+        '    pm.expect(json.data.checked).to.be.a("boolean");',
+        '    pm.expect(json.data.days).to.be.a("number");',
+        "});",
+    ]
+    requests = [
+        build_request(
+            "获取学习概览",
+            "GET",
+            "/statistics/overview",
+            True,
+            tests=[
+                'pm.test("学习概览字段均为数字", function () {',
+                "    const fields = [\"checkinDays\", \"studyHours\", \"level\", \"finished\", \"exp\", \"nextExp\"];",
+                "    fields.forEach(function (field) {",
+                '        pm.expect(json.data[field]).to.be.a("number");',
+                "    });",
+                "});",
+            ],
+        ),
+        build_request(
+            "获取今日打卡状态",
+            "GET",
+            "/checkin/today",
+            True,
+            tests=checkin_tests,
+        ),
+        build_request(
+            "执行打卡",
+            "POST",
+            "/checkin",
+            True,
+            body={"note": "完成楷书练习 20 分钟"},
+            tests=checkin_tests,
+        ),
+        build_request(
+            "获取打卡统计",
+            "GET",
+            "/checkin/stats",
+            True,
+            tests=[
+                'pm.test("打卡统计字段均为数字", function () {',
+                '    pm.expect(json.data.continuousDays).to.be.a("number");',
+                '    pm.expect(json.data.totalDays).to.be.a("number");',
+                "});",
+            ],
+        ),
+    ]
+    return build_collection("首页统计与打卡接口", requests)
+
+
+def course_collection() -> dict[str, Any]:
+    requests = [
+        build_request(
+            "课程列表",
+            "GET",
+            "/courses",
+            True,
+            query={"keyword": "永字", "style": "楷书", "age": "6-12岁"},
+            tests=[
+                'pm.test("课程列表 data 为数组", function () {',
+                "    pm.expect(json.data).to.be.an(\"array\");",
+                "});",
+            ],
+        ),
+        build_request(
+            "课程详情",
+            "GET",
+            "/courses/{courseId}",
+            True,
+            tests=[
+                'pm.test("课程详情 data 为对象", function () {',
+                "    pm.expect(json.data).to.be.an(\"object\");",
+                "});",
+            ],
+        ),
+        build_request(
+            "课程课时列表",
+            "GET",
+            "/courses/{courseId}/lessons",
+            True,
+            tests=[
+                'pm.test("课程课时 data 为数组", function () {',
+                "    pm.expect(json.data).to.be.an(\"array\");",
+                "});",
+            ],
+        ),
+    ]
+    return build_collection("课程接口", requests, variables={"courseId": "1"})
+
+
+def practice_collection() -> dict[str, Any]:
+    record_body = {
+        "title": "永字练习",
+        "date": "2026-07-15",
+        "course": "楷书 第3课",
+        "image": "https://cdn.example.com/practice/1.jpg",
+        "summary": "练习永字八法，横要有力度。",
+        "teacherComment": "横画进步明显，继续保持。",
+    }
+    requests = [
+        build_request(
+            "练字记录列表",
+            "GET",
+            "/practice/records",
+            True,
+            tests=[
+                'pm.test("练字记录 data 为数组", function () {',
+                "    pm.expect(json.data).to.be.an(\"array\");",
+                "});",
+            ],
+        ),
+        build_request(
+            "新增练字记录",
+            "POST",
+            "/practice/records",
+            True,
+            body=record_body,
+            tests=[
+                'pm.test("新增练字记录返回对象", function () {',
+                "    pm.expect(json.data).to.be.an(\"object\");",
+                "});",
+            ],
+            save={"practiceRecordId": "json.data.id"},
+        ),
+        build_request(
+            "更新练字记录",
+            "PUT",
+            "/practice/records/{practiceRecordId}",
+            True,
+            body=record_body,
+            tests=[
+                'pm.test("更新练字记录返回对象", function () {',
+                "    pm.expect(json.data).to.be.an(\"object\");",
+                "});",
+            ],
+        ),
+        build_request(
+            "获取练习提示",
+            "GET",
+            "/practice/tips",
+            True,
+            tests=[
+                'pm.test("练习提示 data 为数组", function () {',
+                "    pm.expect(json.data).to.be.an(\"array\");",
+                "});",
+            ],
+        ),
+    ]
+    return build_collection(
+        "练字记录接口", requests, variables={"practiceRecordId": "1"}
+    )
+
+
+def work_collection() -> dict[str, Any]:
+    requests = [
+        build_request(
+            "我的作品列表",
+            "GET",
+            "/works",
+            True,
+            tests=[
+                'pm.test("作品列表 data 为数组", function () {',
+                "    pm.expect(json.data).to.be.an(\"array\");",
+                "});",
+            ],
+        ),
+        build_request(
+            "上传作品信息",
+            "POST",
+            "/works",
+            True,
+            body={
+                "title": "永字八法",
+                "image": "https://cdn.example.com/work/1.jpg",
+            },
+            tests=[
+                'pm.test("上传作品返回对象", function () {',
+                "    pm.expect(json.data).to.be.an(\"object\");",
+                "});",
+            ],
+            save={"workId": "json.data.id"},
+        ),
+        build_request(
+            "删除作品",
+            "DELETE",
+            "/works/{workId}",
+            True,
+            tests=[
+                'pm.test("删除作品成功时 data 为空", function () {',
+                "    if (json.code === 0) {",
+                "        pm.expect(json.data).to.eql(null);",
+                "    }",
+                "});",
+            ],
+        ),
+    ]
+    return build_collection("作品接口", requests, variables={"workId": "1"})
+
+
+COLLECTION_BUILDERS = {
+    "用户相关接口": user_collection,
+    "首页统计与打卡接口": statistics_checkin_collection,
+    "课程接口": course_collection,
+    "练字记录接口": practice_collection,
+    "作品接口": work_collection,
+}
 
 
 def main() -> int:
