@@ -166,6 +166,18 @@ def validate() -> None:
         f"missing Postman output directory: {COLLECTION_DIR.relative_to(ROOT)}"
     )
 
+    expected_filenames = set(EXPECTED_COLLECTIONS)
+    discovered_filenames = {
+        path.name for path in COLLECTION_DIR.glob("*.postman_collection.json")
+    }
+    missing_filenames = sorted(expected_filenames - discovered_filenames)
+    unexpected_filenames = sorted(discovered_filenames - expected_filenames)
+    assert discovered_filenames == expected_filenames, (
+        f"expected exactly {len(expected_filenames)} Postman collections; "
+        f"missing Postman collections: {missing_filenames}; "
+        f"unexpected Postman collections: {unexpected_filenames}"
+    )
+
     all_items: list[dict] = []
     all_mappings: set[tuple[str, str]] = set()
 
