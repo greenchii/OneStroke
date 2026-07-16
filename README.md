@@ -65,6 +65,30 @@ npm run dev
 
 开发环境中，Vite 会把 `/api` 请求代理到 `http://127.0.0.1:8080`。认证成功后，前端会自动携带 JWT。
 
+## 阿里云 OSS 配置
+
+文件上传接口使用环境变量读取 OSS 凭据和连接信息；不要把真实凭据写入项目文件或提交到仓库。启动后端前，在当前 PowerShell 会话中设置：
+
+```powershell
+$env:ALIYUN_OSS_ACCESS_KEY_ID = '<your-access-key-id>'
+$env:ALIYUN_OSS_ACCESS_KEY_SECRET = '<your-access-key-secret>'
+$env:ALIYUN_OSS_REGION = 'cn-shanghai'
+$env:ALIYUN_OSS_ENDPOINT = 'oss-cn-shanghai.aliyuncs.com'
+$env:ALIYUN_OSS_BUCKET = '2026summer'
+$env:ALIYUN_OSS_PUBLIC_BASE_URL = 'https://2026summer.oss-cn-shanghai.aliyuncs.com/'
+```
+
+`POST /api/files` 仅接受 JPG、PNG 或 WebP 单文件，文件最大 10MB；`scene` 可选，默认值为 `work`。
+
+在配置完整的测试会话中可执行真实 OSS 冒烟测试；测试会上传最小 PNG、确认公共 URL 可访问，并在 `finally` 中删除测试对象：
+
+```powershell
+cd F:\OneStroke-main\Onestroke_web\backend
+mvn -Dtest=OssLiveSmokeTest test
+```
+
+未设置任一 OSS 环境变量时，该测试会被 JUnit 自动跳过。
+
 ## 测试
 
 ```powershell

@@ -12,7 +12,7 @@ spring:
 
 mybatis:
   mapper-locations: classpath:mapper/*.xml
-  type-aliases-package: com.onestroke.onestroke.entity
+  type-aliases-package: com.onestroke.onestroke.pojo
   configuration:
     map-underscore-to-camel-case: true
 
@@ -20,3 +20,10 @@ app:
   jwt:
     secret: onestroke-test-secret-key-change-me-please-32bytes
     expiration-minutes: 60
+  oss:
+    access-key-id: test-access-key-id
+    access-key-secret: test-access-key-secret
+    region: cn-shanghai
+    endpoint: oss-cn-shanghai.aliyuncs.com
+    bucket: 2026summer
+    public-base-url: https://2026summer.oss-cn-shanghai.aliyuncs.com/
