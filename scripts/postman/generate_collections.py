@@ -60,21 +60,30 @@ def _test_script(
             ]
         )
     script.extend(tests or [])
-    for variable, expression in (save or {}).items():
+    for save_index, (variable, expression) in enumerate((save or {}).items()):
         if variable == "token" and expression == "json.data.token":
-            condition = "json.code === 0 && json.data && json.data.token"
-        else:
-            condition = (
-                f"json.code === 0 && {expression} !== undefined "
-                f"&& {expression} !== null"
+            script.extend(
+                [
+                    "if (json.code === 0 && json.data && json.data.token) {",
+                    f'    pm.collectionVariables.set("{variable}", {expression});',
+                    "}",
+                ]
             )
-        script.extend(
-            [
-                f"if ({condition}) {{",
-                f'    pm.collectionVariables.set("{variable}", {expression});',
-                "}",
-            ]
-        )
+        else:
+            saved_value = f"savedValue{save_index}"
+            script.extend(
+                [
+                    f"const {saved_value} = (() => {{",
+                    f"    try {{ return {expression}; }} catch (_error) {{ return undefined; }}",
+                    "})();",
+                    (
+                        f"if (json.code === 0 && {saved_value} !== undefined "
+                        f"&& {saved_value} !== null) {{"
+                    ),
+                    f'    pm.collectionVariables.set("{variable}", {saved_value});',
+                    "}",
+                ]
+            )
     return script
 
 
