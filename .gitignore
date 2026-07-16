@@ -17,3 +17,6 @@ frontend/dist/
 .DS_Store
 .idea/
 *.iml
+
+# Local isolated development worktrees
+.worktrees/
