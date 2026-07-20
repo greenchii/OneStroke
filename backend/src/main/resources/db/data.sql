@@ -2,6 +2,25 @@ insert into users (id, account, password_hash, name, phone, grade, school, level
 values
     (1, '13800000000', '$2a$10$9Dfkm6FZP/ddPqYoK.uVUOgX5IfM8cuF4f8eg54nPfY1OVrCfJDUW', '小明同学', '13800000000', '三年级', '北京市示例小学', 'Lv.5 书法秀才', 28, 156, 47, '明');
 
+insert into assignments (
+    id, title, description, requirements, sample_title, sample_image, sample_description, due_at
+)
+values
+    (1, '颜真卿多宝塔碑临摹', '完成 3 个字帖临摹并拍照提交。', '临摹颜真卿《多宝塔碑》中的 3 个字帖，要求笔法规范，结构匀称
+使用毛笔书写，选用宣纸或练习纸均可，每字大小约 5cm x 5cm
+拍照上传，保证光线充足、图片清晰、背景简洁', '王老师示范作品', 'https://images.unsplash.com/photo-1616593969747-4797dc75033e?auto=format&fit=crop&w=700&q=80', '注意起笔藏锋、行笔中锋、收笔回锋，保持气韵贯通。', '2026-07-21 20:00:00'),
+    (2, '横竖基本笔画巩固', '提交一张横画和竖画组合练习。', '横画不少于 10 个，竖画不少于 10 个
+每一笔保持起收清楚
+提交前检查图片方向和清晰度', '基础笔画示范', 'https://images.unsplash.com/photo-1596495578065-6e0763fa1178?auto=format&fit=crop&w=700&q=80', '先慢后稳，重点观察线条粗细变化。', '2026-07-23 20:00:00');
+
+insert into assignment_submissions (
+    id, assignment_id, user_id, image, images, note, status, score, ai_level, annotations,
+    teacher_name, teacher_avatar, teacher_comment, submitted_at, corrected_at
+)
+values
+    (1, 1, 1, 'https://images.unsplash.com/photo-1596495578065-6e0763fa1178?auto=format&fit=crop&w=900&q=80', 'https://images.unsplash.com/photo-1596495578065-6e0763fa1178?auto=format&fit=crop&w=900&q=80', '请老师批改。', 'corrected', 90, 'A', '横画力度控制较好
+竖画收笔还可以再干净
+整体结构比较稳定', '王芳老师', 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80', '这次作业完成得很好，横画和竖画都有明显进步。竖画结尾的收笔动作需要再练习，可以参考示范视频继续巩固。', '2026-07-19 18:30:00', '2026-07-20 09:00:00');
 insert into courses (id, title, glyph, style, age, level, lessons, learned, color, teacher, students, rating, description)
 values
     (1, '楷书·永字八法', '永', '楷书', '6-12岁', '入门级', 16, 3, 'purple', '王书洁老师', 2680, 4.9, '从笔画基础到整字书写，循序渐进掌握楷书入门。'),

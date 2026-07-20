@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.onestroke.onestroke.mapper.AssignmentMapper">
+    <insert id="insertSubmission" useGeneratedKeys="true" keyProperty="id">
+        insert into assignment_submissions (
+            assignment_id, user_id, image, images, note, status, submitted_at
+        )
+        values (
+            #{assignmentId}, #{userId}, #{image}, #{images}, #{note}, #{status}, current_timestamp
+        )
+    </insert>
+
+    <update id="updateSubmission">
+        update assignment_submissions
+        set image = #{image},
+            images = #{images},
+            note = #{note},
+            status = #{status},
+            score = #{score},
+            ai_level = #{aiLevel},
+            annotations = #{annotations},
+            teacher_name = #{teacherName},
+            teacher_avatar = #{teacherAvatar},
+            teacher_comment = #{teacherComment},
+            submitted_at = current_timestamp,
+            corrected_at = #{correctedAt},
+            updated_at = current_timestamp
+        where id = #{id} and assignment_id = #{assignmentId} and user_id = #{userId}
+    </update>
+
+    <select id="findAll" resultType="Assignment">
+        select * from assignments order by due_at desc, id desc
+    </select>
+
+    <select id="findById" resultType="Assignment">
+        select * from assignments where id = #{id}
+    </select>
+
+    <select id="findSubmission" resultType="AssignmentSubmission">
+        select * from assignment_submissions
+        where assignment_id = #{assignmentId} and user_id = #{userId}
+    </select>
+</mapper>
