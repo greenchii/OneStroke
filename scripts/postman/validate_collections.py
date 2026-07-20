@@ -27,6 +27,8 @@ POSTMAN_SCHEMA = (
     "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 )
 BASE_URL = "http://localhost:8080/api"
+DEFAULT_ACCOUNT = "13800000000"
+DEFAULT_PASSWORD = "123456"
 
 EXPECTED_COLLECTIONS = {
     "用户相关接口.postman_collection.json": 5,
@@ -501,27 +503,98 @@ def assert_request_contract(filename: str, item: dict, spec: dict) -> None:
     )
 
 
-def controller_mappings() -> set[tuple[str, str]]:
-    """Extract the current Spring MVC method mappings from controller sources."""
+def _strip_java_comments(source: str) -> str:
+    """Remove Java line/block comments while preserving quoted strings."""
+    result: list[str] = []
+    index = 0
+    state = "code"
+    while index < len(source):
+        char = source[index]
+        following = source[index + 1] if index + 1 < len(source) else ""
+        if state == "code":
+            if char == "/" and following == "/":
+                state = "line_comment"
+                result.extend("  ")
+                index += 2
+                continue
+            if char == "/" and following == "*":
+                state = "block_comment"
+                result.extend("  ")
+                index += 2
+                continue
+            if char == '"':
+                state = "string"
+            elif char == "'":
+                state = "character"
+            result.append(char)
+            index += 1
+            continue
+        if state == "line_comment":
+            if char in "\r\n":
+                state = "code"
+                result.append(char)
+            else:
+                result.append(" ")
+            index += 1
+            continue
+        if state == "block_comment":
+            if char == "*" and following == "/":
+                state = "code"
+                result.extend("  ")
+                index += 2
+            else:
+                result.append(char if char in "\r\n" else " ")
+                index += 1
+            continue
+        result.append(char)
+        if char == "\\" and following:
+            result.append(following)
+            index += 2
+            continue
+        if (state == "string" and char == '"') or (
+            state == "character" and char == "'"
+        ):
+            state = "code"
+        index += 1
+    return "".join(result)
+
+
+def extract_controller_mappings(source: str) -> set[tuple[str, str]]:
+    """Extract mappings from one real, uncommented Spring controller source."""
+    source = _strip_java_comments(source)
+    class_match = re.search(r"\bclass\s+[A-Za-z_$][\w$]*", source)
+    if class_match is None:
+        return set()
+    class_annotations = source[:class_match.start()]
+    if re.search(r"@(?:Rest)?Controller\b", class_annotations) is None:
+        return set()
+
+    prefix_matches = list(
+        re.finditer(r'@RequestMapping\s*\(\s*"([^\"]*)"\s*\)', class_annotations)
+    )
+    prefix = prefix_matches[-1].group(1) if prefix_matches else ""
     mappings: set[tuple[str, str]] = set()
+    for match in re.finditer(
+        r'@(Get|Post|Put|Delete|Patch)Mapping\b(?:\s*\(\s*"([^\"]*)"\s*\))?',
+        source[class_match.end():],
+    ):
+        suffix = match.group(2) or ""
+        full_path = prefix + suffix
+        if full_path == "/api":
+            full_path = ""
+        elif full_path.startswith("/api/"):
+            full_path = full_path[4:]
+        mappings.add((match.group(1).upper(), normalize_path(full_path)))
+    return mappings
+
+
+def controller_mappings() -> set[tuple[str, str]]:
+    """Extract mappings from real Spring controller source files."""
     controller_paths = sorted(CONTROLLER_DIR.glob("*.java"))
     assert controller_paths, f"no controllers found in {CONTROLLER_DIR}"
-
+    mappings: set[tuple[str, str]] = set()
     for path in controller_paths:
-        source = path.read_text(encoding="utf-8")
-        prefix_match = re.search(r'@RequestMapping\("([^\"]*)"\)', source)
-        prefix = prefix_match.group(1) if prefix_match else ""
-
-        for match in re.finditer(
-            r'@(Get|Post|Put|Delete|Patch)Mapping(?:\("([^\"]*)"\))?', source
-        ):
-            suffix = match.group(2) or ""
-            full_path = prefix + suffix
-            if full_path == "/api":
-                full_path = ""
-            elif full_path.startswith("/api/"):
-                full_path = full_path[4:]
-            mappings.add((match.group(1).upper(), normalize_path(full_path)))
+        mappings.update(extract_controller_mappings(path.read_text(encoding="utf-8")))
 
     assert len(mappings) == EXPECTED_CONTROLLER_COUNT, (
         f"expected {EXPECTED_CONTROLLER_COUNT} controller mappings, found {len(mappings)}"
@@ -607,8 +680,8 @@ def validate() -> None:
         expected_variables = {
             "baseUrl": BASE_URL,
             "token": "",
-            "account": "demo",
-            "password": "123456",
+            "account": DEFAULT_ACCOUNT,
+            "password": DEFAULT_PASSWORD,
             **EXPECTED_RESOURCE_VARIABLES[filename],
         }
         assert variable_values == expected_variables, (

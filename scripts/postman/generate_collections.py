@@ -15,6 +15,8 @@ POSTMAN_SCHEMA = (
     "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 )
 BASE_URL = "http://localhost:8080/api"
+DEFAULT_ACCOUNT = "13800000000"
+DEFAULT_PASSWORD = "123456"
 PUBLIC_PATHS = {"/auth/register", "/auth/login"}
 
 # Response shapes are keyed by the documented method/path contract. Optional
@@ -321,8 +323,8 @@ def build_collection(
     collection_variables: dict[str, Any] = {
         "baseUrl": BASE_URL,
         "token": "",
-        "account": "demo",
-        "password": "123456",
+        "account": DEFAULT_ACCOUNT,
+        "password": DEFAULT_PASSWORD,
     }
     collection_variables.update(variables or {})
     return {
@@ -421,7 +423,7 @@ def user_collection() -> dict[str, Any]:
     return build_collection(
         "用户相关接口",
         requests,
-        variables={"account": "demo", "password": "123456"},
+        variables={"account": DEFAULT_ACCOUNT, "password": DEFAULT_PASSWORD},
     )
 
 

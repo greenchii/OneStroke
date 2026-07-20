@@ -176,8 +176,62 @@ class StrengthenedContractTests(unittest.TestCase):
         for name, builder in generator.COLLECTION_BUILDERS.items():
             variables = {entry["key"]: entry["value"] for entry in builder()["variable"]}
             with self.subTest(collection=name):
-                self.assertEqual(variables.get("account"), "demo")
+                self.assertEqual(variables.get("account"), "13800000000")
                 self.assertEqual(variables.get("password"), "123456")
+
+    def test_controller_mapping_extractor_ignores_non_controllers_and_comments(self) -> None:
+        self.assertTrue(
+            hasattr(validator, "extract_controller_mappings"),
+            "validator must expose a pure controller mapping extractor",
+        )
+        controller_source = r'''
+            @RestController
+            @RequestMapping("/api/real")
+            public class RealController {
+                @GetMapping("/items")
+                public void list() {}
+                // @PostMapping("/commented-line")
+                /*
+                 * @DeleteMapping("/commented-block")
+                 */
+            }
+        '''
+        helper_source = r'''
+            public class MappingHelper {
+                @GetMapping("/not-a-controller")
+                public void helper() {}
+            }
+        '''
+        mvc_controller_source = r'''
+            @Controller
+            @RequestMapping("/api/mvc")
+            public class MvcController {
+                @PostMapping("/submit")
+                public void submit() {}
+            }
+        '''
+        commented_controller_source = r'''
+            // @RestController
+            // @RequestMapping("/api/fake")
+            public class FakeController {
+                /* @GetMapping("/also-fake") */
+            }
+        '''
+
+        self.assertEqual(
+            validator.extract_controller_mappings(controller_source),
+            {("GET", "/real/items")},
+        )
+        self.assertEqual(
+            validator.extract_controller_mappings(helper_source), set()
+        )
+        self.assertEqual(
+            validator.extract_controller_mappings(mvc_controller_source),
+            {("POST", "/mvc/submit")},
+        )
+        self.assertEqual(
+            validator.extract_controller_mappings(commented_controller_source), set()
+        )
 
     def test_delete_work_uses_documented_success_object_shape(self) -> None:
         item = next(
