@@ -31,6 +31,7 @@ const realtimeState = ref('')
 let disconnectRealtime
 let conversationRequest = 0
 let historyRequest = 0
+let disposed = false
 
 const activeConversation = computed(() => (
   conversations.value.find((conversation) => conversation.id === activeId.value) || null
@@ -48,43 +49,85 @@ function formatTime(value) {
   }).format(new Date(value))
 }
 
+function sameMessage(left, right) {
+  return Boolean(
+    (left.clientMessageId && right.clientMessageId && left.clientMessageId === right.clientMessageId)
+    || (left.id && right.id && left.id === right.id),
+  )
+}
+
+function sortMessages(items) {
+  return [...items].sort((left, right) => {
+    if (left.id && right.id) return left.id - right.id
+    if (left.id) return -1
+    if (right.id) return 1
+    return String(left.sentAt || '').localeCompare(String(right.sentAt || ''))
+  })
+}
+
+function mergeMessageLists(current, incoming) {
+  const merged = [...current]
+  for (const message of incoming) {
+    const index = merged.findIndex((item) => sameMessage(item, message))
+    if (index === -1) merged.push(message)
+    else merged.splice(index, 1, { ...merged[index], ...message, pending: false })
+  }
+  return sortMessages(merged)
+}
+
 function mergeMessage(message) {
-  const index = messages.value.findIndex((item) => (
-    (message.clientMessageId && item.clientMessageId === message.clientMessageId)
-    || (message.id && item.id === message.id)
-  ))
-  if (index === -1) messages.value.push(message)
-  else messages.value.splice(index, 1, { ...messages.value[index], ...message, pending: false })
+  messages.value = mergeMessageLists(messages.value, [message])
+}
+
+function setOperationError(conversationId, message) {
+  if (!disposed && activeId.value === conversationId) error.value = message
+}
+
+function validUploadedUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return null
+  try {
+    const url = new URL(value.trim())
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null
+  } catch {
+    return null
+  }
 }
 
 async function refreshConversations() {
   const request = ++conversationRequest
   const result = await listConversations()
-  if (request !== conversationRequest) return
+  if (disposed || request !== conversationRequest) return
   conversations.value = result
 }
 
-async function loadHistory(id, { older = false } = {}) {
-  if (!id || (older && historyLoading.value)) return
+async function loadHistory(id, { mode = 'replace' } = {}) {
+  const older = mode === 'prepend'
+  if (!id || disposed || (older && historyLoading.value)) return
   const request = ++historyRequest
   const params = older ? { beforeId: beforeId.value, pageSize: PAGE_SIZE } : { pageSize: PAGE_SIZE }
-  historyLoading.value = true
-  error.value = ''
+  if (mode !== 'merge') historyLoading.value = true
+  if (activeId.value === id) error.value = ''
   try {
     const page = await listMessages(id, params)
-    if (request !== historyRequest || id !== activeId.value) return
-    messages.value = older ? [...page.items, ...messages.value] : page.items
-    beforeId.value = page.nextBeforeId
-    hasMore.value = page.hasMore
-    if (!older) {
+    if (disposed || request !== historyRequest || id !== activeId.value) return
+    if (mode === 'replace') messages.value = sortMessages(page.items)
+    else messages.value = mergeMessageLists(messages.value, page.items)
+    if (mode !== 'merge') {
+      beforeId.value = page.nextBeforeId
+      hasMore.value = page.hasMore
+    }
+    if (mode !== 'prepend') {
       await markConversationRead(id, {})
+      if (disposed || request !== historyRequest || id !== activeId.value) return
       const conversation = conversations.value.find((item) => item.id === id)
       if (conversation) conversation.unreadCount = 0
     }
   } catch (requestError) {
-    if (request === historyRequest) error.value = requestError.message || '聊天记录加载失败'
+    if (!disposed && request === historyRequest && id === activeId.value) {
+      error.value = requestError.message || '聊天记录加载失败'
+    }
   } finally {
-    if (request === historyRequest) historyLoading.value = false
+    if (!disposed && request === historyRequest && mode !== 'merge') historyLoading.value = false
   }
 }
 
@@ -95,58 +138,80 @@ async function activateConversation(id, { navigate = false } = {}) {
   beforeId.value = null
   hasMore.value = false
   if (navigate) await router.push(`/chat/${id}`)
+  if (disposed || id !== activeId.value) return
   await loadHistory(id)
 }
 
-async function sendPayload(payload, optimistic) {
-  if (!activeId.value || sending.value || uploading.value) return
+async function sendPayload(operationConversationId, payload, optimistic) {
+  if (!operationConversationId || disposed || sending.value || uploading.value) return false
   sending.value = true
-  mergeMessage(optimistic)
+  if (activeId.value === operationConversationId) mergeMessage(optimistic)
   try {
-    mergeMessage(await sendChatMessage(activeId.value, payload))
+    const acknowledged = await sendChatMessage(operationConversationId, payload)
+    if (disposed) return false
+    if (activeId.value === operationConversationId) mergeMessage(acknowledged)
     void refreshConversations().catch((requestError) => {
-      error.value = requestError.message || '会话刷新失败'
+      setOperationError(operationConversationId, requestError.message || '会话刷新失败')
     })
+    return true
   } catch (requestError) {
-    messages.value = messages.value.filter((message) => message.clientMessageId !== payload.clientMessageId)
-    error.value = requestError.message || '消息发送失败'
+    if (!disposed && activeId.value === operationConversationId) {
+      messages.value = messages.value.filter((message) => message.clientMessageId !== payload.clientMessageId)
+      error.value = requestError.message || '消息发送失败'
+    }
+    return false
   } finally {
-    sending.value = false
+    if (!disposed) sending.value = false
   }
 }
 
 async function sendText() {
   const content = draft.value.trim()
   if (!content || sending.value || uploading.value || !activeId.value) return
+  const operationConversationId = activeId.value
   const clientMessageId = crypto.randomUUID()
   const payload = { clientMessageId, type: 'text', content, image: null }
   draft.value = ''
-  await sendPayload(payload, { ...payload, conversationId: activeId.value, mine: true, pending: true })
+  const sent = await sendPayload(operationConversationId, payload, {
+    ...payload, conversationId: operationConversationId, mine: true, pending: true,
+  })
+  if (!sent && !disposed && activeId.value === operationConversationId && draft.value === '') {
+    draft.value = content
+  }
 }
 
 async function sendImage(event) {
   const input = event.currentTarget || event.target
   const file = input.files?.[0]
   if (!file || uploading.value || sending.value || !activeId.value) return
+  const operationConversationId = activeId.value
   uploading.value = true
   error.value = ''
   try {
     const uploaded = await uploadChatImage(file)
+    if (disposed) return
+    const image = validUploadedUrl(uploaded?.url)
+    if (!image) throw new Error('图片上传结果无效')
     const clientMessageId = crypto.randomUUID()
     const payload = {
-      clientMessageId, type: 'image', content: null, image: uploaded.url,
+      clientMessageId, type: 'image', content: null, image,
     }
     uploading.value = false
-    await sendPayload(payload, { ...payload, conversationId: activeId.value, mine: true, pending: true })
+    await sendPayload(operationConversationId, payload, {
+      ...payload, conversationId: operationConversationId, mine: true, pending: true,
+    })
   } catch (requestError) {
-    error.value = requestError.message || '图片上传失败'
+    setOperationError(operationConversationId, requestError.message || '图片上传失败')
   } finally {
-    uploading.value = false
-    if (input) input.value = ''
+    if (!disposed) {
+      uploading.value = false
+      if (input) input.value = ''
+    }
   }
 }
 
 function updateConversation(payload) {
+  if (disposed) return
   const index = conversations.value.findIndex((item) => item.id === payload.conversationId)
   if (index === -1) {
     void refreshConversations().catch(() => {})
@@ -159,11 +224,12 @@ function updateConversation(payload) {
 }
 
 function handleRealtimeEvent(event) {
+  if (disposed) return
   const payload = event?.payload || {}
   if (event?.type === 'CHAT_MESSAGE_CREATED') {
     if (payload.conversationId === activeId.value) {
       mergeMessage(payload)
-      void loadHistory(activeId.value)
+      void loadHistory(activeId.value, { mode: 'merge' })
     }
     void refreshConversations().catch(() => {})
   } else if (event?.type === 'CONVERSATION_UPDATED') {
@@ -175,54 +241,75 @@ function handleRealtimeEvent(event) {
 }
 
 function handleRealtimeState(state) {
+  if (disposed) return
   const wasReconnecting = realtimeState.value === 'reconnecting'
   realtimeState.value = state
   if (state === 'connected' && wasReconnecting) {
     void (async () => {
       try {
         await refreshConversations()
-        if (activeId.value) await loadHistory(activeId.value)
+        if (disposed) return
+        if (activeId.value) await loadHistory(activeId.value, { mode: 'merge' })
       } catch (requestError) {
-        error.value = requestError.message || '聊天刷新失败'
+        if (!disposed) error.value = requestError.message || '聊天刷新失败'
       }
     })()
   }
+}
+
+async function normalizeRouteSelection(value) {
+  if (disposed || !conversations.value.length) return
+  const requestedId = asConversationId(value)
+  const requestedExists = conversations.value.some((item) => item.id === requestedId)
+  const selectedId = requestedExists ? requestedId : conversations.value[0].id
+  if (!requestedExists) {
+    try {
+      await router.replace(`/chat/${selectedId}`)
+    } catch (requestError) {
+      if (!disposed) error.value = requestError.message || '会话路由更新失败'
+    }
+    if (disposed) return
+  }
+  if (selectedId !== activeId.value) await activateConversation(selectedId)
 }
 
 onMounted(async () => {
   loading.value = true
   try {
     await refreshConversations()
-    const routedId = asConversationId(route.params.conversationId)
-    const initialId = conversations.value.some((item) => item.id === routedId)
-      ? routedId
-      : conversations.value[0]?.id
-    if (initialId) await activateConversation(initialId)
+    if (disposed) return
+    await normalizeRouteSelection(route.params.conversationId)
+    if (disposed) return
   } catch (requestError) {
-    error.value = requestError.message || '会话加载失败'
+    if (!disposed) error.value = requestError.message || '会话加载失败'
   } finally {
-    loading.value = false
+    if (!disposed) loading.value = false
   }
 
+  if (disposed) return
   if (typeof auth.token === 'string' && auth.token.trim()) {
-    disconnectRealtime = connectRealtime({
+    const disconnect = connectRealtime({
       token: auth.token,
       onEvent: handleRealtimeEvent,
       onState: handleRealtimeState,
     })
+    if (disposed) disconnect()
+    else disconnectRealtime = disconnect
   } else {
-    realtimeState.value = '请先登录以接收实时消息'
+    realtimeState.value = '请先登录，实时连接不可用'
   }
 })
 
 watch(() => route.params.conversationId, (value) => {
-  const id = asConversationId(value)
-  if (id && id !== activeId.value && conversations.value.some((item) => item.id === id)) {
-    void activateConversation(id)
-  }
+  void normalizeRouteSelection(value)
 })
 
-onUnmounted(() => disconnectRealtime?.())
+onUnmounted(() => {
+  disposed = true
+  conversationRequest += 1
+  historyRequest += 1
+  disconnectRealtime?.()
+})
 </script>
 
 <template>
@@ -231,6 +318,8 @@ onUnmounted(() => disconnectRealtime?.())
       <h3>消息列表</h3>
       <div v-if="loading" class="chat-state">加载中...</div>
       <div v-else-if="!conversations.length" class="chat-state">暂无会话</div>
+      <div v-if="!activeConversation && error" data-test="chat-error" class="chat-notice error">{{ error }}</div>
+      <div v-if="!activeConversation && realtimeState" data-test="realtime-status" class="chat-notice">{{ realtimeState }}</div>
       <button
         v-for="conversation in conversations"
         :key="conversation.id"
@@ -264,7 +353,7 @@ onUnmounted(() => disconnectRealtime?.())
       </header>
 
       <main class="chat-body" data-test="chat-messages">
-        <button v-if="hasMore" data-test="load-more" class="load-more" :disabled="historyLoading" @click="loadHistory(activeId, { older: true })">
+        <button v-if="hasMore" data-test="load-more" class="load-more" :disabled="historyLoading" @click="loadHistory(activeId, { mode: 'prepend' })">
           {{ historyLoading ? '加载中...' : '加载更早消息' }}
         </button>
         <div v-for="(message, index) in messages" :key="message.id || message.clientMessageId || index" class="bubble-row" :class="message.mine ? 'right' : 'left'">
@@ -286,7 +375,7 @@ onUnmounted(() => disconnectRealtime?.())
             @change="sendImage"
           />
         </label>
-        <input v-model="draft" data-test="chat-input" placeholder="发消息..." :disabled="sending || uploading" @keyup.enter="sendText" />
+        <input v-model="draft" data-test="chat-input" placeholder="发消息..." :disabled="uploading" @keyup.enter="sendText" />
         <button data-test="chat-send" class="send" type="button" :disabled="sending || uploading || !draft.trim()" @click="sendText">➤</button>
       </footer>
     </section>
@@ -299,6 +388,8 @@ onUnmounted(() => disconnectRealtime?.())
 .chat-list { overflow-y: auto; border-right: 1px solid #ddd; background: #fff; }
 .chat-list h3 { height: 44px; margin: 0; padding: 0 14px; line-height: 44px; }
 .chat-state, .chat-empty { padding: 28px; color: var(--muted); text-align: center; }
+.chat-notice { margin: 8px 14px; padding: 10px; border-radius: 10px; color: var(--muted); background: var(--primary-faint); font-size: 12px; }
+.chat-notice.error { color: #d44; background: #fff0f0; }
 .chat-contact { width: 100%; min-height: 70px; padding: 8px 14px; display: grid; grid-template-columns: 44px 1fr 62px; gap: 10px; align-items: center; border: 0; text-align: left; background: #fff; cursor: pointer; }
 .chat-contact.active { background: var(--primary-soft); }
 .chat-contact span, .chat-header span, .bubble-row > span { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #16b887; background: #def8ed; font-weight: 900; }

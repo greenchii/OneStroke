@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   connectRealtime: vi.fn(),
   disconnect: vi.fn(),
   routerPush: vi.fn(),
+  routerReplace: vi.fn(),
   realtimeOptions: undefined,
   route: { params: {} },
   authState: { token: 'jwt-token' },
@@ -27,10 +28,14 @@ vi.mock('../../api/chat', () => ({
 vi.mock('../../api/file', () => ({ uploadChatImage: mocks.uploadChatImage }))
 vi.mock('../../services/realtime', () => ({ connectRealtime: mocks.connectRealtime }))
 vi.mock('../../stores/auth', () => ({ useAuthStore: () => mocks.authState }))
-vi.mock('vue-router', () => ({
-  useRoute: () => mocks.route,
-  useRouter: () => ({ push: mocks.routerPush }),
-}))
+vi.mock('vue-router', async () => {
+  const { reactive } = await vi.importActual('vue')
+  mocks.route = reactive(mocks.route)
+  return {
+    useRoute: () => mocks.route,
+    useRouter: () => ({ push: mocks.routerPush, replace: mocks.routerReplace }),
+  }
+})
 
 import ChatView from './ChatView.vue'
 
@@ -64,6 +69,16 @@ function mountChat() {
   return mount(ChatView, {
     global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
   })
+}
+
+function deferred() {
+  let resolve
+  let reject
+  const promise = new Promise((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
 }
 
 beforeEach(() => {
@@ -159,6 +174,171 @@ describe('ChatView', () => {
 
     expect(mocks.sendChatMessage).toHaveBeenCalledOnce()
     expect(wrapper.get('[data-test="chat-messages"]').text()).toContain('已经送达')
+  })
+
+  it('keeps a pending text operation bound to its original conversation', async () => {
+    const request = deferred()
+    mocks.sendChatMessage.mockReturnValueOnce(request.promise)
+    const wrapper = mountChat()
+    await flushPromises()
+
+    await wrapper.get('[data-test="chat-input"]').setValue('发给李晨')
+    const sendAction = wrapper.get('[data-test="chat-send"]').trigger('click')
+    await Promise.resolve()
+    await wrapper.get('[data-test="conversation-2"]').trigger('click')
+    await flushPromises()
+    request.resolve({
+      id: 30, conversationId: 1, clientMessageId: mocks.sendChatMessage.mock.calls[0][1].clientMessageId,
+      type: 'text', content: '发给李晨', image: null, mine: true,
+    })
+    await sendAction
+    await flushPromises()
+
+    expect(mocks.sendChatMessage).toHaveBeenCalledWith(1, expect.any(Object))
+    expect(wrapper.get('[data-test="conversation-2"]').classes()).toContain('active')
+    expect(wrapper.get('[data-test="chat-messages"]').text()).not.toContain('发给李晨')
+  })
+
+  it('sends an uploaded image to the conversation active when upload started', async () => {
+    const upload = deferred()
+    mocks.uploadChatImage.mockReturnValueOnce(upload.promise)
+    const wrapper = mountChat()
+    await flushPromises()
+    const file = new File(['image'], 'slow.webp', { type: 'image/webp' })
+    const imageInput = wrapper.get('[data-test="chat-image-input"]')
+    Object.defineProperty(imageInput.element, 'files', { value: [file], configurable: true })
+
+    const uploadAction = imageInput.trigger('change')
+    await Promise.resolve()
+    await wrapper.get('[data-test="conversation-2"]').trigger('click')
+    await flushPromises()
+    upload.resolve({ url: 'https://cdn.example/slow.webp' })
+    await uploadAction
+    await flushPromises()
+
+    expect(mocks.sendChatMessage).toHaveBeenCalledWith(1, expect.objectContaining({
+      type: 'image', image: 'https://cdn.example/slow.webp',
+    }))
+    expect(wrapper.get('[data-test="chat-messages"]').find('img[src="https://cdn.example/slow.webp"]').exists()).toBe(false)
+  })
+
+  it('merges compensation into paginated and optimistic history without losing either', async () => {
+    const send = deferred()
+    const wrapper = mountChat()
+    await flushPromises()
+    mocks.listMessages.mockResolvedValueOnce({
+      items: [{ id: 5, conversationId: 1, type: 'text', content: '旧历史', mine: false }],
+      nextBeforeId: null,
+      hasMore: false,
+    })
+    await wrapper.get('[data-test="load-more"]').trigger('click')
+    await flushPromises()
+    mocks.sendChatMessage.mockReturnValueOnce(send.promise)
+    await wrapper.get('[data-test="chat-input"]').setValue('待确认消息')
+    const sendAction = wrapper.get('[data-test="chat-send"]').trigger('click')
+    await Promise.resolve()
+    mocks.listMessages.mockResolvedValueOnce({
+      items: [{ id: 13, conversationId: 1, type: 'text', content: '实时消息', mine: false, sentAt: '2026-07-20T10:03:00' }],
+      nextBeforeId: null,
+      hasMore: false,
+    })
+
+    mocks.realtimeOptions.onEvent({
+      type: 'CHAT_MESSAGE_CREATED',
+      payload: { id: 13, conversationId: 1, type: 'text', content: '实时消息', mine: false, sentAt: '2026-07-20T10:03:00' },
+    })
+    await flushPromises()
+
+    const text = wrapper.get('[data-test="chat-messages"]').text()
+    expect(text).toContain('旧历史')
+    expect(text).toContain('待确认消息')
+    expect(wrapper.findAll('[data-test="message-text"]').filter((node) => node.text() === '实时消息')).toHaveLength(1)
+
+    send.resolve({
+      id: 14, conversationId: 1, clientMessageId: mocks.sendChatMessage.mock.calls[0][1].clientMessageId,
+      type: 'text', content: '待确认消息', image: null, mine: true,
+    })
+    await sendAction
+  })
+
+  it('restores a failed text only when the user has not typed a replacement', async () => {
+    const firstFailure = deferred()
+    mocks.sendChatMessage.mockReturnValueOnce(firstFailure.promise)
+    const wrapper = mountChat()
+    await flushPromises()
+    await wrapper.get('[data-test="chat-input"]').setValue('需要重试')
+    const firstAction = wrapper.get('[data-test="chat-send"]').trigger('click')
+    await Promise.resolve()
+    firstFailure.reject(new Error('发送失败'))
+    await firstAction
+    await flushPromises()
+    expect(wrapper.get('[data-test="chat-input"]').element.value).toBe('需要重试')
+
+    const secondFailure = deferred()
+    mocks.sendChatMessage.mockReturnValueOnce(secondFailure.promise)
+    await wrapper.get('[data-test="chat-send"]').trigger('click')
+    await Promise.resolve()
+    await wrapper.get('[data-test="chat-input"]').setValue('新的输入')
+    secondFailure.reject(new Error('再次失败'))
+    await flushPromises()
+    expect(wrapper.get('[data-test="chat-input"]').element.value).toBe('新的输入')
+  })
+
+  it.each([
+    [{}, '缺失'],
+    [{ url: 'javascript:alert(1)' }, '非法'],
+  ])('rejects an upload result with a %s URL before sending', async (uploaded) => {
+    mocks.uploadChatImage.mockResolvedValueOnce(uploaded)
+    const wrapper = mountChat()
+    await flushPromises()
+    const file = new File(['image'], 'invalid.webp', { type: 'image/webp' })
+    const imageInput = wrapper.get('[data-test="chat-image-input"]')
+    Object.defineProperty(imageInput.element, 'files', { value: [file], configurable: true })
+
+    await imageInput.trigger('change')
+    await flushPromises()
+
+    expect(mocks.sendChatMessage).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-test="chat-error"]').text()).toContain('图片')
+  })
+
+  it('does not continue mounted work after unmounting before the initial request resolves', async () => {
+    const conversationsRequest = deferred()
+    mocks.listConversations.mockReturnValueOnce(conversationsRequest.promise)
+    const wrapper = mountChat()
+    wrapper.unmount()
+    conversationsRequest.resolve(conversations)
+    await flushPromises()
+
+    expect(mocks.listMessages).not.toHaveBeenCalled()
+    expect(mocks.markConversationRead).not.toHaveBeenCalled()
+    expect(mocks.connectRealtime).not.toHaveBeenCalled()
+    expect(mocks.routerReplace).not.toHaveBeenCalled()
+  })
+
+  it('shows initial request and missing-token errors without an active conversation', async () => {
+    mocks.authState.token = '   '
+    mocks.listConversations.mockRejectedValueOnce(new Error('会话加载失败'))
+    const wrapper = mountChat()
+    await flushPromises()
+
+    expect(mocks.connectRealtime).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('会话加载失败')
+    expect(wrapper.text()).toContain('请先登录')
+  })
+
+  it('normalizes an invalid initial route and a later removed parameter', async () => {
+    mocks.route.params = { conversationId: '999' }
+    const wrapper = mountChat()
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="conversation-1"]').classes()).toContain('active')
+    expect(mocks.routerReplace).toHaveBeenCalledWith('/chat/1')
+    mocks.routerReplace.mockClear()
+
+    mocks.route.params = {}
+    await flushPromises()
+    expect(mocks.routerReplace).toHaveBeenCalledWith('/chat/1')
   })
 
   it('uploads a selected image before sending its URL and blocks duplicate uploads', async () => {
