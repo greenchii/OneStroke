@@ -30,7 +30,8 @@ const error = ref('')
 const realtimeState = ref('')
 let disconnectRealtime
 let conversationRequest = 0
-let historyRequest = 0
+let primaryHistoryRequest = 0
+let compensationHistoryRequest = 0
 let disposed = false
 
 const activeConversation = computed(() => (
@@ -102,37 +103,45 @@ async function refreshConversations() {
 
 async function loadHistory(id, { mode = 'replace' } = {}) {
   const older = mode === 'prepend'
+  const compensation = mode === 'merge'
   if (!id || disposed || (older && historyLoading.value)) return
-  const request = ++historyRequest
+  const request = compensation ? ++compensationHistoryRequest : ++primaryHistoryRequest
+  const isCurrent = () => (
+    !disposed
+    && id === activeId.value
+    && request === (compensation ? compensationHistoryRequest : primaryHistoryRequest)
+  )
   const params = older ? { beforeId: beforeId.value, pageSize: PAGE_SIZE } : { pageSize: PAGE_SIZE }
-  if (mode !== 'merge') historyLoading.value = true
+  if (!compensation) historyLoading.value = true
   if (activeId.value === id) error.value = ''
   try {
     const page = await listMessages(id, params)
-    if (disposed || request !== historyRequest || id !== activeId.value) return
+    if (!isCurrent()) return
     if (mode === 'replace') messages.value = sortMessages(page.items)
     else messages.value = mergeMessageLists(messages.value, page.items)
-    if (mode !== 'merge') {
+    if (!compensation) {
       beforeId.value = page.nextBeforeId
       hasMore.value = page.hasMore
     }
     if (mode !== 'prepend') {
       await markConversationRead(id, {})
-      if (disposed || request !== historyRequest || id !== activeId.value) return
+      if (!isCurrent()) return
       const conversation = conversations.value.find((item) => item.id === id)
       if (conversation) conversation.unreadCount = 0
     }
   } catch (requestError) {
-    if (!disposed && request === historyRequest && id === activeId.value) {
+    if (isCurrent()) {
       error.value = requestError.message || '聊天记录加载失败'
     }
   } finally {
-    if (!disposed && request === historyRequest && mode !== 'merge') historyLoading.value = false
+    if (isCurrent() && !compensation) historyLoading.value = false
   }
 }
 
 async function activateConversation(id, { navigate = false } = {}) {
   if (!id) return
+  primaryHistoryRequest += 1
+  compensationHistoryRequest += 1
   activeId.value = id
   messages.value = []
   beforeId.value = null
@@ -307,7 +316,8 @@ watch(() => route.params.conversationId, (value) => {
 onUnmounted(() => {
   disposed = true
   conversationRequest += 1
-  historyRequest += 1
+  primaryHistoryRequest += 1
+  compensationHistoryRequest += 1
   disconnectRealtime?.()
 })
 </script>

@@ -261,6 +261,63 @@ describe('ChatView', () => {
     await sendAction
   })
 
+  it.each(['prepend-first', 'merge-first'])(
+    'keeps pagination and compensation independent when %s completes',
+    async (completionOrder) => {
+      const prepend = deferred()
+      const merge = deferred()
+      const wrapper = mountChat()
+      await flushPromises()
+      mocks.listMessages
+        .mockReturnValueOnce(prepend.promise)
+        .mockReturnValueOnce(merge.promise)
+
+      const prependAction = wrapper.get('[data-test="load-more"]').trigger('click')
+      await Promise.resolve()
+      mocks.realtimeOptions.onEvent({
+        type: 'CHAT_MESSAGE_CREATED',
+        payload: {
+          id: 13,
+          conversationId: 1,
+          type: 'text',
+          content: '补偿新消息',
+          mine: false,
+          sentAt: '2026-07-20T10:03:00',
+        },
+      })
+      await Promise.resolve()
+
+      const prependPage = {
+        items: [{ id: 5, conversationId: 1, type: 'text', content: '分页旧历史', mine: false }],
+        nextBeforeId: 5,
+        hasMore: true,
+      }
+      const mergePage = {
+        items: [{ id: 13, conversationId: 1, type: 'text', content: '补偿新消息', mine: false }],
+        nextBeforeId: null,
+        hasMore: false,
+      }
+      if (completionOrder === 'prepend-first') {
+        prepend.resolve(prependPage)
+        await flushPromises()
+        merge.resolve(mergePage)
+      } else {
+        merge.resolve(mergePage)
+        await flushPromises()
+        prepend.resolve(prependPage)
+      }
+      await prependAction
+      await flushPromises()
+
+      const history = wrapper.get('[data-test="chat-messages"]').text()
+      expect(history).toContain('分页旧历史')
+      expect(history).toContain('补偿新消息')
+      expect(wrapper.findAll('[data-test="message-text"]').filter((node) => node.text() === '补偿新消息')).toHaveLength(1)
+      expect(wrapper.get('[data-test="load-more"]').attributes('disabled')).toBeUndefined()
+      expect(wrapper.get('[data-test="load-more"]').text()).toContain('加载更早消息')
+    },
+  )
+
   it('restores a failed text only when the user has not typed a replacement', async () => {
     const firstFailure = deferred()
     mocks.sendChatMessage.mockReturnValueOnce(firstFailure.promise)
