@@ -2,8 +2,8 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.onestroke.onestroke.mapper.UserMapper">
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        insert into users (account, password_hash, name, phone, grade, school, level, following, followers, works, avatar_text)
-        values (#{account}, #{passwordHash}, #{name}, #{phone}, #{grade}, #{school}, #{level}, #{following}, #{followers}, #{works}, #{avatarText})
+        insert into users (account, password_hash, name, phone, grade, school, level, following, followers, works, avatar_text, role)
+        values (#{account}, #{passwordHash}, #{name}, #{phone}, #{grade}, #{school}, #{level}, #{following}, #{followers}, #{works}, #{avatarText}, #{role})
     </insert>
 
     <select id="findById" resultType="User">
@@ -12,5 +12,31 @@
 
     <select id="findByAccount" resultType="User">
         select * from users where account = #{account}
+    </select>
+
+    <select id="search" resultType="User">
+        select id, name, role, grade, school, avatar_text
+        from users
+        where id != #{currentUserId}
+        <if test="keyword != null and keyword != ''">
+            and (name like concat('%', #{keyword}, '%') or account like concat('%', #{keyword}, '%'))
+        </if>
+        <if test="role != null and role != ''">
+            and role = #{role}
+        </if>
+        order by id
+        limit #{limit} offset #{offset}
+    </select>
+
+    <select id="countSearch" resultType="long">
+        select count(*)
+        from users
+        where id != #{currentUserId}
+        <if test="keyword != null and keyword != ''">
+            and (name like concat('%', #{keyword}, '%') or account like concat('%', #{keyword}, '%'))
+        </if>
+        <if test="role != null and role != ''">
+            and role = #{role}
+        </if>
     </select>
 </mapper>

@@ -14,4 +14,5 @@ public class UserVo {
     private Integer followers;
     private Integer works;
     private String avatarText;
+    private String role;
 }

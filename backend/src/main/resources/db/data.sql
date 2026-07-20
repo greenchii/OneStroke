@@ -1,6 +1,25 @@
-insert into users (id, account, password_hash, name, phone, grade, school, level, following, followers, works, avatar_text)
+insert into users (id, account, password_hash, name, phone, grade, school, level, following, followers, works, avatar_text, role)
 values
-    (1, '13800000000', '$2a$10$9Dfkm6FZP/ddPqYoK.uVUOgX5IfM8cuF4f8eg54nPfY1OVrCfJDUW', '小明同学', '13800000000', '三年级', '北京市示例小学', 'Lv.5 书法秀才', 28, 156, 47, '明');
+    (1, '13800000000', '$2a$10$9Dfkm6FZP/ddPqYoK.uVUOgX5IfM8cuF4f8eg54nPfY1OVrCfJDUW', '小明同学', '13800000000', '三年级', '北京市示例小学', 'Lv.5 书法秀才', 28, 156, 47, '明', 'student'),
+    (2, 'teacher01', '$2a$10$9Dfkm6FZP/ddPqYoK.uVUOgX5IfM8cuF4f8eg54nPfY1OVrCfJDUW', '王老师', null, null, '一笔一划书法教研室', 'Lv.8 翰墨名师', 0, 0, 0, '王', 'teacher'),
+    (3, 'student02', '$2a$10$9Dfkm6FZP/ddPqYoK.uVUOgX5IfM8cuF4f8eg54nPfY1OVrCfJDUW', '李晨', null, '六年级', '北京市示例小学', 'Lv.4 墨香少年', 0, 0, 0, '晨', 'student');
+
+insert into friend_requests (id, requester_id, recipient_id, message, status)
+values (1, 3, 2, '王老师您好，我想向您请教书法。', 'pending');
+
+insert into friendships (user_id, friend_user_id)
+values (1, 3), (3, 1);
+
+insert into conversations (id, type, direct_pair_key)
+values (1, 'direct', '1:3');
+
+insert into conversation_members (conversation_id, user_id, last_read_message_id)
+values (1, 1, 2), (1, 3, 2);
+
+insert into chat_messages (id, conversation_id, sender_id, client_message_id, type, content)
+values
+    (1, 1, 1, 'seed-message-1', 'text', '你好，最近练字怎么样？'),
+    (2, 1, 3, 'seed-message-2', 'text', '进步很大，谢谢你的鼓励！');
 
 insert into courses (id, title, glyph, style, age, level, lessons, learned, color, teacher, students, rating, description)
 values

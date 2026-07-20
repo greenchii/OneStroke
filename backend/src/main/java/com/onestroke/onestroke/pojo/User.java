@@ -17,6 +17,7 @@ public class User {
     private Integer followers;
     private Integer works;
     private String avatarText;
+    private String role;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }
