@@ -117,8 +117,7 @@ async function loadHistory(id, { mode = 'replace' } = {}) {
   try {
     const page = await listMessages(id, params)
     if (!isCurrent()) return
-    if (mode === 'replace') messages.value = sortMessages(page.items)
-    else messages.value = mergeMessageLists(messages.value, page.items)
+    messages.value = mergeMessageLists(messages.value, page.items)
     if (!compensation) {
       beforeId.value = page.nextBeforeId
       hasMore.value = page.hasMore

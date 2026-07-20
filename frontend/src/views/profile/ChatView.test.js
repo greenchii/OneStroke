@@ -318,6 +318,62 @@ describe('ChatView', () => {
     },
   )
 
+  it.each(['event-first', 'replace-first'])(
+    'keeps routed snapshot and realtime messages when %s completes',
+    async (completionOrder) => {
+      const replace = deferred()
+      const merge = deferred()
+      const wrapper = mountChat()
+      await flushPromises()
+      mocks.listMessages
+        .mockReturnValueOnce(replace.promise)
+        .mockReturnValueOnce(merge.promise)
+
+      const switchAction = wrapper.get('[data-test="conversation-2"]').trigger('click')
+      await Promise.resolve()
+      mocks.realtimeOptions.onEvent({
+        type: 'CHAT_MESSAGE_CREATED',
+        payload: {
+          id: 22,
+          conversationId: 2,
+          type: 'text',
+          content: 'B 实时新消息',
+          mine: false,
+          sentAt: '2026-07-20T11:02:00',
+        },
+      })
+      await Promise.resolve()
+
+      const replacePage = {
+        items: [{ id: 21, conversationId: 2, type: 'text', content: 'B 快照历史', mine: false, sentAt: '2026-07-20T11:01:00' }],
+        nextBeforeId: null,
+        hasMore: false,
+      }
+      const mergePage = {
+        items: [{ id: 22, conversationId: 2, type: 'text', content: 'B 实时新消息', mine: false, sentAt: '2026-07-20T11:02:00' }],
+        nextBeforeId: null,
+        hasMore: false,
+      }
+      if (completionOrder === 'event-first') {
+        merge.resolve(mergePage)
+        await flushPromises()
+        replace.resolve(replacePage)
+      } else {
+        replace.resolve(replacePage)
+        await flushPromises()
+        merge.resolve(mergePage)
+      }
+      await switchAction
+      await flushPromises()
+
+      const history = wrapper.get('[data-test="chat-messages"]').text()
+      expect(history).toContain('B 快照历史')
+      expect(history).toContain('B 实时新消息')
+      expect(history).not.toContain('你好')
+      expect(wrapper.findAll('[data-test="message-text"]').filter((node) => node.text() === 'B 实时新消息')).toHaveLength(1)
+    },
+  )
+
   it('restores a failed text only when the user has not typed a replacement', async () => {
     const firstFailure = deferred()
     mocks.sendChatMessage.mockReturnValueOnce(firstFailure.promise)
