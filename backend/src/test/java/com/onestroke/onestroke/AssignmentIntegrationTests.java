@@ -48,6 +48,30 @@ class AssignmentIntegrationTests {
                 .andExpect(jsonPath("$.data[0].status").value("pending"));
     }
 
+    @Test
+    void submissionCorrectionPathReturnsCorrectionBySubmissionId() throws Exception {
+        String token = registerAndGetToken("assignment-correction-user");
+        String submitResponse = mockMvc.perform(post("/api/assignments/1/submissions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "image": "https://example.com/correction-work.jpg"
+                                }
+                                """)
+                        .header("Authorization", bearer(token)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        long submissionId = objectMapper.readTree(submitResponse).at("/data/submission/id").asLong();
+
+        mockMvc.perform(get("/api/assignments/submissions/{submissionId}/correction", submissionId)
+                        .header("Authorization", bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.assignmentId").value(1))
+                .andExpect(jsonPath("$.data.submission.id").value((int) submissionId))
+                .andExpect(jsonPath("$.data.submission.status").value("submitted"));
+    }
+
     private String registerAndGetToken(String account) throws Exception {
         String response = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)

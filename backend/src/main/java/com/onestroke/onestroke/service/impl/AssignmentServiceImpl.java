@@ -69,6 +69,21 @@ public class AssignmentServiceImpl implements AssignmentService {
         if (submission == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "Assignment submission not found");
         }
+        return toCorrectionVo(assignment, submission);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AssignmentCorrectionVo getSubmissionCorrection(Long userId, Long submissionId) {
+        AssignmentSubmission submission = assignmentMapper.findSubmissionByIdAndUserId(submissionId, userId);
+        if (submission == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "Assignment submission not found");
+        }
+        Assignment assignment = findAssignment(submission.getAssignmentId());
+        return toCorrectionVo(assignment, submission);
+    }
+
+    private AssignmentCorrectionVo toCorrectionVo(Assignment assignment, AssignmentSubmission submission) {
         AssignmentCorrectionVo vo = new AssignmentCorrectionVo();
         vo.setAssignmentId(assignment.getId());
         vo.setTitle(assignment.getTitle());

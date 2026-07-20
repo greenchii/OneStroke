@@ -40,4 +40,9 @@
         select * from assignment_submissions
         where assignment_id = #{assignmentId} and user_id = #{userId}
     </select>
+
+    <select id="findSubmissionByIdAndUserId" resultType="AssignmentSubmission">
+        select * from assignment_submissions
+        where id = #{id} and user_id = #{userId}
+    </select>
 </mapper>

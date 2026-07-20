@@ -14,4 +14,6 @@ public interface AssignmentService {
     AssignmentDetailVo submitAssignment(Long userId, Long assignmentId, AssignmentSubmitRequest request);
 
     AssignmentCorrectionVo getCorrection(Long userId, Long assignmentId);
+
+    AssignmentCorrectionVo getSubmissionCorrection(Long userId, Long submissionId);
 }

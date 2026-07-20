@@ -46,4 +46,9 @@ public class AssignmentController {
     public ApiResponse<AssignmentCorrectionVo> getCorrection(@PathVariable Long id) {
         return ApiResponse.ok(assignmentService.getCorrection(SecurityUtils.currentUserId(), id));
     }
+
+    @GetMapping("/submissions/{submissionId}/correction")
+    public ApiResponse<AssignmentCorrectionVo> getSubmissionCorrection(@PathVariable Long submissionId) {
+        return ApiResponse.ok(assignmentService.getSubmissionCorrection(SecurityUtils.currentUserId(), submissionId));
+    }
 }

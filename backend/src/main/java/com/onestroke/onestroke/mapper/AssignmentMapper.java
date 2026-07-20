@@ -12,6 +12,8 @@ public interface AssignmentMapper {
 
     AssignmentSubmission findSubmission(@Param("assignmentId") Long assignmentId, @Param("userId") Long userId);
 
+    AssignmentSubmission findSubmissionByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
+
     int insertSubmission(AssignmentSubmission submission);
 
     int updateSubmission(AssignmentSubmission submission);
