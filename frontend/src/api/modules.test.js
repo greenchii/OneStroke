@@ -11,6 +11,27 @@ import {
 } from './practice'
 import { getOverview, getRecentRecords } from './statistics'
 import { deleteWork, listWorks, uploadWork } from './work'
+import {
+  acceptFriendRequest,
+  createFriendRequest,
+  listFriendRequests,
+  listFriends,
+  rejectFriendRequest,
+  removeFriend,
+  searchUsers,
+} from './friend'
+import {
+  listNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from './notification'
+import {
+  listConversations,
+  listMessages,
+  markConversationRead,
+  sendChatMessage,
+} from './chat'
+import { uploadChatImage } from './file'
 
 let capturedConfig
 
@@ -119,5 +140,83 @@ describe('work, check-in, and statistics API routes', () => {
 
     await getRecentRecords()
     expect(capturedConfig).toMatchObject({ method: 'get', url: '/practice/records' })
+  })
+})
+
+describe('friend API routes', () => {
+  it('maps user search and friend request queries', async () => {
+    await searchUsers({ keyword: '王', role: 'teacher', pageNum: 1, pageSize: 10 })
+    expect(capturedConfig).toMatchObject({ method: 'get', url: '/users/search' })
+    expect(capturedConfig.params).toEqual({ keyword: '王', role: 'teacher', page: 1, size: 10 })
+
+    await listFriendRequests({ type: 'received', status: 'pending', pageNum: 2, pageSize: 20 })
+    expect(capturedConfig).toMatchObject({ method: 'get', url: '/friend-requests' })
+    expect(capturedConfig.params).toEqual({ type: 'received', status: 'pending', page: 2, size: 20 })
+  })
+
+  it('maps friend request mutations and friend list requests', async () => {
+    await createFriendRequest({ targetUserId: 12, message: '你好' })
+    expect(capturedConfig).toMatchObject({ method: 'post', url: '/friend-requests' })
+    expect(requestBody()).toEqual({ targetUserId: 12, message: '你好' })
+
+    await acceptFriendRequest(7)
+    expect(capturedConfig).toMatchObject({ method: 'put', url: '/friend-requests/7/accept' })
+
+    await rejectFriendRequest(8)
+    expect(capturedConfig).toMatchObject({ method: 'put', url: '/friend-requests/8/reject' })
+
+    await listFriends()
+    expect(capturedConfig).toMatchObject({ method: 'get', url: '/friends' })
+
+    await removeFriend(9)
+    expect(capturedConfig).toMatchObject({ method: 'delete', url: '/friends/9' })
+  })
+})
+
+describe('notification API routes', () => {
+  it('maps notification queries and read mutations', async () => {
+    await listNotifications({ type: 'friend', pageNum: 2, pageSize: 10 })
+    expect(capturedConfig).toMatchObject({ method: 'get', url: '/notifications' })
+    expect(capturedConfig.params).toEqual({ type: 'friend', page: 2, size: 10 })
+
+    await markNotificationRead(4)
+    expect(capturedConfig).toMatchObject({ method: 'put', url: '/notifications/4/read' })
+
+    await markAllNotificationsRead()
+    expect(capturedConfig).toMatchObject({ method: 'put', url: '/notifications/read-all' })
+  })
+})
+
+describe('chat and file API routes', () => {
+  it('maps conversation queries and message mutations', async () => {
+    await listConversations()
+    expect(capturedConfig).toMatchObject({ method: 'get', url: '/chat/conversations' })
+
+    await listMessages(3, { beforeId: 99, pageSize: 20 })
+    expect(capturedConfig).toMatchObject({ method: 'get', url: '/chat/conversations/3/messages' })
+    expect(capturedConfig.params).toEqual({ beforeId: 99, pageSize: 20 })
+
+    await sendChatMessage(3, { type: 'text', content: '你好' })
+    expect(capturedConfig).toMatchObject({ method: 'post', url: '/chat/conversations/3/messages' })
+    expect(requestBody()).toEqual({ type: 'text', content: '你好' })
+
+    await markConversationRead(3)
+    expect(capturedConfig).toMatchObject({ method: 'put', url: '/chat/conversations/3/read' })
+    expect(requestBody()).toEqual({})
+
+    await markConversationRead(3, { lastReadMessageId: 99 })
+    expect(requestBody()).toEqual({ lastReadMessageId: 99 })
+  })
+
+  it('uploads a chat image as FormData without a manual content type', async () => {
+    const file = new File(['image'], 'chat.png', { type: 'image/png' })
+
+    await uploadChatImage(file)
+
+    expect(capturedConfig).toMatchObject({ method: 'post', url: '/files' })
+    expect(capturedConfig.data).toBeInstanceOf(FormData)
+    expect(capturedConfig.data.get('file')).toBe(file)
+    expect(capturedConfig.data.get('scene')).toBe('chat')
+    expect(capturedConfig.headers?.['Content-Type']).not.toContain('multipart/form-data')
   })
 })
