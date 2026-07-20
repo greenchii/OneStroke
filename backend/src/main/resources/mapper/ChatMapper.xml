@@ -1,6 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.onestroke.onestroke.mapper.ChatMapper">
+    <resultMap id="conversationVoMap" type="com.onestroke.onestroke.vo.ConversationVo">
+        <id property="id" column="conversation_id"/>
+        <result property="lastMessage" column="last_message"/>
+        <result property="lastMessageAt" column="last_message_at"/>
+        <result property="unreadCount" column="unread_count"/>
+        <association property="peerUser" javaType="com.onestroke.onestroke.vo.UserVo">
+            <id property="id" column="peer_user_id"/>
+            <result property="name" column="peer_user_name"/>
+            <result property="role" column="peer_user_role"/>
+            <result property="grade" column="peer_user_grade"/>
+            <result property="school" column="peer_user_school"/>
+            <result property="avatarText" column="peer_user_avatar_text"/>
+        </association>
+    </resultMap>
+
     <select id="findDirectConversationId" resultType="long">
         select id from conversations where direct_pair_key = #{directPairKey}
     </select>
@@ -21,5 +36,97 @@
 
     <select id="countDirectConversations" resultType="long">
         select count(*) from conversations where direct_pair_key = #{directPairKey}
+    </select>
+
+    <select id="isMember" resultType="boolean">
+        select count(*) > 0 from conversation_members
+        where conversation_id = #{conversationId} and user_id = #{userId}
+    </select>
+
+    <select id="findConversationById" resultType="Conversation">
+        select * from conversations where id = #{conversationId}
+    </select>
+
+    <select id="listConversations" resultMap="conversationVoMap">
+        select c.id as conversation_id,
+               peer.id as peer_user_id,
+               peer.name as peer_user_name,
+               peer.role as peer_user_role,
+               peer.grade as peer_user_grade,
+               peer.school as peer_user_school,
+               peer.avatar_text as peer_user_avatar_text,
+               case when latest.type = 'image' then latest.image else latest.content end as last_message,
+               latest.sent_at as last_message_at,
+               (select count(*)
+                  from chat_messages unread
+                 where unread.conversation_id = c.id
+                   and unread.sender_id != #{userId}
+                   and unread.id > coalesce(cm.last_read_message_id, 0)) as unread_count
+        from conversation_members cm
+        join conversations c on c.id = cm.conversation_id
+        join conversation_members peer_cm
+          on peer_cm.conversation_id = c.id and peer_cm.user_id != #{userId}
+        join users peer on peer.id = peer_cm.user_id
+        left join chat_messages latest
+          on latest.id = (select max(last_message.id)
+                            from chat_messages last_message
+                           where last_message.conversation_id = c.id)
+        where cm.user_id = #{userId}
+        order by c.updated_at desc, c.id desc
+    </select>
+
+    <select id="listMessages" resultType="ChatMessage">
+        select * from chat_messages
+        where conversation_id = #{conversationId}
+        <if test="beforeId != null">
+            and id &lt; #{beforeId}
+        </if>
+        order by id desc
+        limit #{limit}
+    </select>
+
+    <select id="findMessageByClientId" resultType="ChatMessage">
+        select * from chat_messages
+        where sender_id = #{senderId} and client_message_id = #{clientMessageId}
+    </select>
+
+    <insert id="insertMessage" useGeneratedKeys="true" keyProperty="id">
+        insert into chat_messages (conversation_id, sender_id, client_message_id, type, content, image, sent_at)
+        values (#{conversationId}, #{senderId}, #{clientMessageId}, #{type}, #{content}, #{image}, #{sentAt})
+    </insert>
+
+    <update id="touchConversation">
+        update conversations set updated_at = current_timestamp where id = #{conversationId}
+    </update>
+
+    <select id="findLatestMessageId" resultType="long">
+        select max(id) from chat_messages where conversation_id = #{conversationId}
+    </select>
+
+    <update id="updateLastRead">
+        update conversation_members
+        set last_read_message_id =
+            case
+                when #{lastMessageId} is null then last_read_message_id
+                when last_read_message_id is null or last_read_message_id &lt; #{lastMessageId} then #{lastMessageId}
+                else last_read_message_id
+            end
+        where conversation_id = #{conversationId} and user_id = #{userId}
+    </update>
+
+    <select id="countUnread" resultType="long">
+        select count(*)
+        from chat_messages message
+        join conversation_members member
+          on member.conversation_id = message.conversation_id and member.user_id = #{userId}
+        where message.conversation_id = #{conversationId}
+          and message.sender_id != #{userId}
+          and message.id > coalesce(member.last_read_message_id, 0)
+    </select>
+
+    <select id="listMemberIds" resultType="long">
+        select user_id from conversation_members
+        where conversation_id = #{conversationId}
+        order by user_id
     </select>
 </mapper>

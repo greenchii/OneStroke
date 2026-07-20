@@ -2,19 +2,46 @@ package com.onestroke.onestroke.service.impl;
 
 import com.onestroke.onestroke.common.BusinessException;
 import com.onestroke.onestroke.common.ErrorCode;
+import com.onestroke.onestroke.dto.ChatMessageRequest;
 import com.onestroke.onestroke.mapper.ChatMapper;
+import com.onestroke.onestroke.mapper.FriendMapper;
+import com.onestroke.onestroke.pojo.ChatMessage;
 import com.onestroke.onestroke.pojo.Conversation;
+import com.onestroke.onestroke.realtime.RealtimeEvent;
+import com.onestroke.onestroke.realtime.RealtimeEventPublisher;
 import com.onestroke.onestroke.service.ChatService;
-import lombok.RequiredArgsConstructor;
+import com.onestroke.onestroke.vo.ChatMessageVo;
+import com.onestroke.onestroke.vo.ConversationReadVo;
+import com.onestroke.onestroke.vo.ConversationVo;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 @Service
-@RequiredArgsConstructor
 public class ChatServiceImpl implements ChatService {
 
     private final ChatMapper chatMapper;
+    private final FriendMapper friendMapper;
+    private final RealtimeEventPublisher realtimeEventPublisher;
+
+    @Autowired
+    public ChatServiceImpl(ChatMapper chatMapper, FriendMapper friendMapper,
+                           RealtimeEventPublisher realtimeEventPublisher) {
+        this.chatMapper = chatMapper;
+        this.friendMapper = friendMapper;
+        this.realtimeEventPublisher = realtimeEventPublisher;
+    }
+
+    public ChatServiceImpl(ChatMapper chatMapper) {
+        this(chatMapper, null, null);
+    }
 
     @Override
     @Transactional
@@ -39,6 +66,115 @@ public class ChatServiceImpl implements ChatService {
         chatMapper.insertMember(conversation.getId(), userA);
         chatMapper.insertMember(conversation.getId(), userB);
         return conversation.getId();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ConversationVo> listConversations(Long userId) {
+        return chatMapper.listConversations(userId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ChatMessageVo> listMessages(Long userId, Long conversationId, Long beforeId, int pageSize) {
+        requireMember(conversationId, userId);
+        if (pageSize < 1 || pageSize > 100 || (beforeId != null && beforeId < 1)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "Invalid message pagination");
+        }
+        List<ChatMessage> messages = new ArrayList<>(chatMapper.listMessages(conversationId, beforeId, pageSize));
+        Collections.reverse(messages);
+        return messages.stream().map(message -> toVo(message, userId)).toList();
+    }
+
+    @Override
+    @Transactional
+    public ChatMessageVo sendMessage(Long userId, Long conversationId, ChatMessageRequest request) {
+        requireMember(conversationId, userId);
+        Conversation conversation = chatMapper.findConversationById(conversationId);
+        List<Long> memberIds = chatMapper.listMemberIds(conversationId);
+        if (conversation == null || !"direct".equals(conversation.getType()) || memberIds.size() != 2) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Only direct conversation members can send messages");
+        }
+        Long peerUserId = memberIds.stream().filter(memberId -> !memberId.equals(userId)).findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "Conversation peer not found"));
+        if (!friendMapper.areFriends(userId, peerUserId)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Only current friends can send messages");
+        }
+        validateMessage(request);
+
+        String clientMessageId = normalizeNullable(request.getClientMessageId());
+        if (clientMessageId != null) {
+            ChatMessage existing = chatMapper.findMessageByClientId(userId, clientMessageId);
+            if (existing != null) {
+                return toVo(existing, userId);
+            }
+        }
+
+        ChatMessage message = new ChatMessage();
+        message.setConversationId(conversationId);
+        message.setSenderId(userId);
+        message.setClientMessageId(clientMessageId);
+        message.setType(request.getType());
+        message.setContent("text".equals(request.getType()) ? request.getContent().trim() : null);
+        message.setImage("image".equals(request.getType()) ? request.getImage().trim() : null);
+        message.setSentAt(LocalDateTime.now());
+        chatMapper.insertMessage(message);
+        chatMapper.touchConversation(conversationId);
+
+        ChatMessageVo messageVo = toVo(message, userId);
+        realtimeEventPublisher.publishAfterCommit(memberIds, "chat",
+                RealtimeEvent.of("CHAT_MESSAGE_CREATED", messageVo));
+        realtimeEventPublisher.publishAfterCommit(memberIds, "chat",
+                RealtimeEvent.of("CONVERSATION_UPDATED", Map.of("conversationId", conversationId)));
+        return messageVo;
+    }
+
+    @Override
+    @Transactional
+    public ConversationReadVo markRead(Long userId, Long conversationId, Long lastMessageId) {
+        requireMember(conversationId, userId);
+        if (lastMessageId != null && lastMessageId < 1) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "Invalid last message id");
+        }
+        Long latestMessageId = chatMapper.findLatestMessageId(conversationId);
+        Long targetMessageId = lastMessageId == null || latestMessageId == null
+                ? latestMessageId
+                : Math.min(lastMessageId, latestMessageId);
+        chatMapper.updateLastRead(conversationId, userId, targetMessageId);
+        return new ConversationReadVo(targetMessageId, chatMapper.countUnread(conversationId, userId));
+    }
+
+    private void requireMember(Long conversationId, Long userId) {
+        if (!chatMapper.isMember(conversationId, userId)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Conversation membership required");
+        }
+    }
+
+    private void validateMessage(ChatMessageRequest request) {
+        if ("text".equals(request.getType()) && !StringUtils.hasText(request.getContent())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "Text content is required");
+        }
+        if ("image".equals(request.getType()) && !StringUtils.hasText(request.getImage())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "Image URL is required");
+        }
+    }
+
+    private String normalizeNullable(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
+    }
+
+    private ChatMessageVo toVo(ChatMessage message, Long currentUserId) {
+        ChatMessageVo vo = new ChatMessageVo();
+        vo.setId(message.getId());
+        vo.setConversationId(message.getConversationId());
+        vo.setSenderId(message.getSenderId());
+        vo.setClientMessageId(message.getClientMessageId());
+        vo.setType(message.getType());
+        vo.setContent(message.getContent());
+        vo.setImage(message.getImage());
+        vo.setSentAt(message.getSentAt());
+        vo.setMine(currentUserId.equals(message.getSenderId()));
+        return vo;
     }
 
     private String directPairKey(Long a, Long b) {
