@@ -1,6 +1,6 @@
 package com.onestroke.onestroke.mapper;
 
-import com.onestroke.onestroke.entity.CourseReview;
+import com.onestroke.onestroke.pojo.CourseReview;
 import java.util.List;
 import org.apache.ibatis.annotations.Param;
 

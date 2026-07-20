@@ -1,6 +1,6 @@
 package com.onestroke.onestroke.mapper;
 
-import com.onestroke.onestroke.entity.User;
+import com.onestroke.onestroke.pojo.User;
 import org.apache.ibatis.annotations.Param;
 
 public interface UserMapper {

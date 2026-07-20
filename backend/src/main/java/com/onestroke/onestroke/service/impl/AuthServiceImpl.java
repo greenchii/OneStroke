@@ -4,7 +4,7 @@ import com.onestroke.onestroke.common.BusinessException;
 import com.onestroke.onestroke.common.ErrorCode;
 import com.onestroke.onestroke.dto.LoginRequest;
 import com.onestroke.onestroke.dto.RegisterRequest;
-import com.onestroke.onestroke.entity.User;
+import com.onestroke.onestroke.pojo.User;
 import com.onestroke.onestroke.mapper.UserMapper;
 import com.onestroke.onestroke.security.JwtService;
 import com.onestroke.onestroke.service.AuthService;

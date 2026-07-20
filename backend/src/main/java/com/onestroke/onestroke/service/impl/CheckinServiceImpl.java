@@ -1,7 +1,7 @@
 package com.onestroke.onestroke.service.impl;
 
 import com.onestroke.onestroke.dto.CheckinRequest;
-import com.onestroke.onestroke.entity.Checkin;
+import com.onestroke.onestroke.pojo.Checkin;
 import com.onestroke.onestroke.mapper.CheckinMapper;
 import com.onestroke.onestroke.service.CheckinService;
 import com.onestroke.onestroke.vo.CheckinStatsVo;

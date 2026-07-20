@@ -2,9 +2,9 @@ package com.onestroke.onestroke.service.impl;
 
 import com.onestroke.onestroke.common.BusinessException;
 import com.onestroke.onestroke.common.ErrorCode;
-import com.onestroke.onestroke.entity.Course;
-import com.onestroke.onestroke.entity.CourseLesson;
-import com.onestroke.onestroke.entity.CourseReview;
+import com.onestroke.onestroke.pojo.Course;
+import com.onestroke.onestroke.pojo.CourseLesson;
+import com.onestroke.onestroke.pojo.CourseReview;
 import com.onestroke.onestroke.mapper.CourseLessonMapper;
 import com.onestroke.onestroke.mapper.CourseMapper;
 import com.onestroke.onestroke.mapper.CourseReviewMapper;

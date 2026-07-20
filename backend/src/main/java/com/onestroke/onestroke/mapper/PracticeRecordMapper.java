@@ -1,6 +1,6 @@
 package com.onestroke.onestroke.mapper;
 
-import com.onestroke.onestroke.entity.PracticeRecord;
+import com.onestroke.onestroke.pojo.PracticeRecord;
 import java.util.List;
 import org.apache.ibatis.annotations.Param;
 

@@ -1,4 +1,4 @@
-package com.onestroke.onestroke.entity;
+package com.onestroke.onestroke.pojo;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

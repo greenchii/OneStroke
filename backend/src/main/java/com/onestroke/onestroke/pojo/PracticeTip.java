@@ -1,15 +1,13 @@
-package com.onestroke.onestroke.entity;
+package com.onestroke.onestroke.pojo;
 
 import java.time.LocalDateTime;
 import lombok.Data;
 
 @Data
-public class CourseReview {
+public class PracticeTip {
     private Long id;
-    private Long courseId;
-    private String name;
-    private Integer star;
     private String content;
+    private Integer sortOrder;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

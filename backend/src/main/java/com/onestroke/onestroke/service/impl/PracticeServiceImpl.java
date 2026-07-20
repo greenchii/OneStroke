@@ -3,7 +3,7 @@ package com.onestroke.onestroke.service.impl;
 import com.onestroke.onestroke.common.BusinessException;
 import com.onestroke.onestroke.common.ErrorCode;
 import com.onestroke.onestroke.dto.PracticeRecordRequest;
-import com.onestroke.onestroke.entity.PracticeRecord;
+import com.onestroke.onestroke.pojo.PracticeRecord;
 import com.onestroke.onestroke.mapper.PracticeRecordMapper;
 import com.onestroke.onestroke.mapper.PracticeTipMapper;
 import com.onestroke.onestroke.service.PracticeService;

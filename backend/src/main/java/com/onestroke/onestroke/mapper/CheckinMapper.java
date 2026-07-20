@@ -1,6 +1,6 @@
 package com.onestroke.onestroke.mapper;
 
-import com.onestroke.onestroke.entity.Checkin;
+import com.onestroke.onestroke.pojo.Checkin;
 import java.time.LocalDate;
 import java.util.List;
 import org.apache.ibatis.annotations.Param;

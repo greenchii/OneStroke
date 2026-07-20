@@ -1,7 +1,7 @@
 package com.onestroke.onestroke.service.impl;
 
 import com.onestroke.onestroke.dto.WorkRequest;
-import com.onestroke.onestroke.entity.Work;
+import com.onestroke.onestroke.pojo.Work;
 import com.onestroke.onestroke.mapper.WorkMapper;
 import com.onestroke.onestroke.service.WorkService;
 import com.onestroke.onestroke.vo.WorkVo;

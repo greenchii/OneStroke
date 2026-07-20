@@ -1,6 +1,6 @@
 package com.onestroke.onestroke.security;
 
-import com.onestroke.onestroke.entity.User;
+import com.onestroke.onestroke.pojo.User;
 import com.onestroke.onestroke.mapper.UserMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

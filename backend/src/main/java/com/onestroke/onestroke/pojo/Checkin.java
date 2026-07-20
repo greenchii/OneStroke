@@ -1,4 +1,4 @@
-package com.onestroke.onestroke.entity;
+package com.onestroke.onestroke.pojo;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;

@@ -1,6 +1,6 @@
 package com.onestroke.onestroke.security;
 
-import com.onestroke.onestroke.entity.User;
+import com.onestroke.onestroke.pojo.User;
 import java.util.Collection;
 import java.util.List;
 import lombok.Getter;
