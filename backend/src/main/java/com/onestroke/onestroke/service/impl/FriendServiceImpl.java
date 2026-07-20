@@ -11,6 +11,7 @@ import com.onestroke.onestroke.realtime.RealtimeEvent;
 import com.onestroke.onestroke.realtime.RealtimeEventPublisher;
 import com.onestroke.onestroke.service.ChatService;
 import com.onestroke.onestroke.service.FriendService;
+import com.onestroke.onestroke.service.NotificationService;
 import com.onestroke.onestroke.vo.FriendAcceptVo;
 import com.onestroke.onestroke.vo.FriendRequestPageVo;
 import com.onestroke.onestroke.vo.FriendRequestVo;
@@ -34,6 +35,7 @@ public class FriendServiceImpl implements FriendService {
     private final FriendMapper friendMapper;
     private final UserMapper userMapper;
     private final ChatService chatService;
+    private final NotificationService notificationService;
     private final RealtimeEventPublisher realtimeEventPublisher;
 
     @Override
@@ -80,6 +82,10 @@ public class FriendServiceImpl implements FriendService {
         friendRequest.setMessage(request.getMessage());
         friendRequest.setStatus("pending");
         friendMapper.insertRequest(friendRequest);
+
+        User requester = requireUser(userId);
+        notificationService.create(targetUserId, userId, "friend",
+                requester.getName() + " 请求添加你为好友", "friend_request", friendRequest.getId());
 
         realtimeEventPublisher.publishAfterCommit(List.of(targetUserId), "friends", RealtimeEvent.of(
                 "FRIEND_REQUEST_CREATED", Map.of("requestId", friendRequest.getId(), "requesterId", userId)));

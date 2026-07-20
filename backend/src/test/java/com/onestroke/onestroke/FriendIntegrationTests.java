@@ -26,6 +26,7 @@ import com.onestroke.onestroke.pojo.FriendRequest;
 import com.onestroke.onestroke.pojo.User;
 import com.onestroke.onestroke.realtime.RealtimeEventPublisher;
 import com.onestroke.onestroke.service.ChatService;
+import com.onestroke.onestroke.service.NotificationService;
 import com.onestroke.onestroke.service.impl.FriendServiceImpl;
 import com.onestroke.onestroke.service.impl.ChatServiceImpl;
 import java.util.ArrayList;
@@ -179,15 +180,19 @@ class FriendIntegrationTests {
         UserMapper userMapper = mock(UserMapper.class);
         User target = new User();
         target.setId(2L);
+        User requester = new User();
+        requester.setId(9L);
+        requester.setName("Requester");
         target.setName("目标用户");
         when(userMapper.findById(2L)).thenReturn(target);
+        when(userMapper.findById(9L)).thenReturn(requester);
         when(friendMapper.lockUsersForUpdate(2L, 9L)).thenReturn(List.of(2L, 9L));
         doAnswer(invocation -> {
             invocation.<FriendRequest>getArgument(0).setId(88L);
             return 1;
         }).when(friendMapper).insertRequest(any(FriendRequest.class));
         FriendServiceImpl service = new FriendServiceImpl(friendMapper, userMapper,
-                mock(ChatService.class), mock(RealtimeEventPublisher.class));
+                mock(ChatService.class), mock(NotificationService.class), mock(RealtimeEventPublisher.class));
 
         com.onestroke.onestroke.dto.FriendRequestCreateRequest request =
                 new com.onestroke.onestroke.dto.FriendRequestCreateRequest();
@@ -220,7 +225,7 @@ class FriendIntegrationTests {
         ChatService chatService = mock(ChatService.class);
         when(chatService.ensureDirectConversation(9L, 2L)).thenReturn(100L);
         FriendServiceImpl service = new FriendServiceImpl(friendMapper, userMapper,
-                chatService, mock(RealtimeEventPublisher.class));
+                chatService, mock(NotificationService.class), mock(RealtimeEventPublisher.class));
 
         service.accept(2L, 77L);
 
