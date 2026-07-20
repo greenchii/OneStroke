@@ -4,6 +4,9 @@ drop table if exists conversations;
 drop table if exists notifications;
 drop table if exists friendships;
 drop table if exists friend_requests;
+drop table if exists shop_cart_items;
+drop table if exists shop_products;
+drop table if exists shop_categories;
 drop table if exists assignment_submissions;
 drop table if exists assignments;
 drop table if exists checkins;
@@ -29,6 +32,8 @@ create table users (
     works int not null default 0,
     avatar_text varchar(8),
     role varchar(16) not null default 'student',
+    email varchar(128),
+    notification_enabled boolean not null default true,
     created_at timestamp not null default current_timestamp,
     updated_at timestamp not null default current_timestamp on update current_timestamp
 );
@@ -140,6 +145,41 @@ create table assignment_submissions (
     index idx_assignment_submissions_user_status (user_id, status),
     constraint fk_assignment_submissions_assignment foreign key (assignment_id) references assignments(id),
     constraint fk_assignment_submissions_user foreign key (user_id) references users(id)
+);
+
+create table shop_categories (
+    id bigint primary key auto_increment,
+    category_key varchar(32) not null unique,
+    label varchar(64) not null,
+    icon varchar(64),
+    sort_order int not null default 0,
+    created_at timestamp not null default current_timestamp,
+    updated_at timestamp not null default current_timestamp on update current_timestamp
+);
+
+create table shop_products (
+    id bigint primary key auto_increment,
+    name varchar(128) not null,
+    category varchar(32) not null,
+    price int not null,
+    image varchar(1024),
+    featured boolean not null default false,
+    size varchar(32),
+    stock int not null default 0,
+    created_at timestamp not null default current_timestamp,
+    updated_at timestamp not null default current_timestamp on update current_timestamp
+);
+
+create table shop_cart_items (
+    id bigint primary key auto_increment,
+    user_id bigint not null,
+    product_id bigint not null,
+    quantity int not null,
+    created_at timestamp not null default current_timestamp,
+    updated_at timestamp not null default current_timestamp on update current_timestamp,
+    constraint uk_shop_cart_user_product unique (user_id, product_id),
+    constraint fk_shop_cart_user foreign key (user_id) references users(id),
+    constraint fk_shop_cart_product foreign key (product_id) references shop_products(id)
 );
 
 create table courses (

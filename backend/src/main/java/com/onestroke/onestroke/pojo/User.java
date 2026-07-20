@@ -18,6 +18,8 @@ public class User {
     private Integer works;
     private String avatarText;
     private String role;
+    private String email;
+    private Boolean notificationEnabled;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

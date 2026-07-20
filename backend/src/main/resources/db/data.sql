@@ -41,6 +41,22 @@ values
 竖画收笔还可以再干净
 整体结构比较稳定', '王芳老师', 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80', '这次作业完成得很好，横画和竖画都有明显进步。竖画结尾的收笔动作需要再练习，可以参考示范视频继续巩固。', '2026-07-19 18:30:00', '2026-07-20 09:00:00');
 
+insert into shop_categories (id, category_key, label, icon, sort_order)
+values
+    (1, 'brush', '毛笔', 'EditPen', 1),
+    (2, 'paper', '纸张', 'Document', 2),
+    (3, 'ink', '墨汁', 'Pouring', 3),
+    (4, 'inkstone', '砚台', 'Collection', 4),
+    (5, 'set', '套装', 'Star', 5);
+
+insert into shop_products (id, name, category, price, image, featured, size, stock)
+values
+    (1, '狼毫中楷笔', 'brush', 28, 'https://images.unsplash.com/photo-1616593969747-4797dc75033e?auto=format&fit=crop&w=800&q=80', true, 'normal', 99),
+    (2, '宣纸练习100张', 'paper', 45, 'https://images.unsplash.com/photo-1601987077677-5346c0c57d3f?auto=format&fit=crop&w=800&q=80', true, 'normal', 80),
+    (3, '优质墨汁500ml', 'ink', 32, 'https://images.unsplash.com/photo-1579548122080-c35fd6820ecb?auto=format&fit=crop&w=800&q=80', true, 'normal', 120),
+    (4, '初学者专属套装', 'set', 128, 'https://images.unsplash.com/photo-1589578228447-e1a4e481c6c8?auto=format&fit=crop&w=800&q=80', true, 'wide', 36),
+    (5, '天然砚台学生款', 'inkstone', 68, 'https://images.unsplash.com/photo-1596495578065-6e0763fa1178?auto=format&fit=crop&w=800&q=80', true, 'wide', 42);
+
 insert into courses (id, title, glyph, style, age, level, lessons, learned, color, teacher, students, rating, description)
 values
     (1, '楷书·永字八法', '永', '楷书', '6-12岁', '入门级', 16, 3, 'purple', '王书洁老师', 2680, 4.9, '从笔画基础到整字书写，循序渐进掌握楷书入门。'),

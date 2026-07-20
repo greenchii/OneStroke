@@ -11,6 +11,10 @@ public interface UserMapper {
 
     int insert(User user);
 
+    int updateProfile(User user);
+
+    int updatePassword(@Param("id") Long id, @Param("passwordHash") String passwordHash);
+
     List<User> search(@Param("currentUserId") Long currentUserId,
                       @Param("keyword") String keyword,
                       @Param("role") String role,

@@ -3,7 +3,9 @@ package com.onestroke.onestroke.service.impl;
 import com.onestroke.onestroke.common.BusinessException;
 import com.onestroke.onestroke.common.ErrorCode;
 import com.onestroke.onestroke.dto.LoginRequest;
+import com.onestroke.onestroke.dto.PasswordUpdateRequest;
 import com.onestroke.onestroke.dto.RegisterRequest;
+import com.onestroke.onestroke.dto.UserProfileUpdateRequest;
 import com.onestroke.onestroke.pojo.User;
 import com.onestroke.onestroke.mapper.UserMapper;
 import com.onestroke.onestroke.security.JwtService;
@@ -53,6 +55,7 @@ public class AuthServiceImpl implements AuthService {
         user.setWorks(0);
         user.setAvatarText(user.getName().substring(0, 1));
         user.setRole(StringUtils.hasText(request.getRole()) ? request.getRole() : "student");
+        user.setNotificationEnabled(true);
         userMapper.insert(user);
         return authResponse(user);
     }
@@ -65,6 +68,41 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "User not found");
         }
         return toVo(user);
+    }
+
+    @Override
+    @Transactional
+    public UserVo updateProfile(Long userId, UserProfileUpdateRequest request) {
+        User user = findUser(userId);
+        user.setName(request.getName());
+        user.setGrade(request.getGrade());
+        user.setSchool(request.getSchool());
+        user.setEmail(request.getEmail());
+        user.setNotificationEnabled(request.getNotificationEnabled() == null ? true : request.getNotificationEnabled());
+        user.setAvatarText(user.getName().substring(0, 1));
+        userMapper.updateProfile(user);
+        return toVo(userMapper.findById(userId));
+    }
+
+    @Override
+    @Transactional
+    public void updatePassword(Long userId, PasswordUpdateRequest request) {
+        User user = findUser(userId);
+        if (!passwordEncoder.matches(request.getOldPassword(), user.getPasswordHash())) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "Old password is incorrect");
+        }
+        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "Password confirmation does not match");
+        }
+        userMapper.updatePassword(userId, passwordEncoder.encode(request.getNewPassword()));
+    }
+
+    private User findUser(Long userId) {
+        User user = userMapper.findById(userId);
+        if (user == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "User not found");
+        }
+        return user;
     }
 
     private AuthResponse authResponse(User user) {
@@ -84,6 +122,8 @@ public class AuthServiceImpl implements AuthService {
         vo.setWorks(user.getWorks());
         vo.setAvatarText(user.getAvatarText());
         vo.setRole(user.getRole());
+        vo.setEmail(user.getEmail());
+        vo.setNotificationEnabled(user.getNotificationEnabled());
         return vo;
     }
 }

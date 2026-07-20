@@ -15,4 +15,6 @@ public class UserVo {
     private Integer works;
     private String avatarText;
     private String role;
+    private String email;
+    private Boolean notificationEnabled;
 }

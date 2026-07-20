@@ -2,9 +2,28 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.onestroke.onestroke.mapper.UserMapper">
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        insert into users (account, password_hash, name, phone, grade, school, level, following, followers, works, avatar_text, role)
-        values (#{account}, #{passwordHash}, #{name}, #{phone}, #{grade}, #{school}, #{level}, #{following}, #{followers}, #{works}, #{avatarText}, #{role})
+        insert into users (account, password_hash, name, phone, grade, school, level, following, followers, works, avatar_text, role, email, notification_enabled)
+        values (#{account}, #{passwordHash}, #{name}, #{phone}, #{grade}, #{school}, #{level}, #{following}, #{followers}, #{works}, #{avatarText}, #{role}, #{email}, #{notificationEnabled})
     </insert>
+
+    <update id="updateProfile">
+        update users
+        set name = #{name},
+            grade = #{grade},
+            school = #{school},
+            email = #{email},
+            notification_enabled = #{notificationEnabled},
+            avatar_text = #{avatarText},
+            updated_at = current_timestamp
+        where id = #{id}
+    </update>
+
+    <update id="updatePassword">
+        update users
+        set password_hash = #{passwordHash},
+            updated_at = current_timestamp
+        where id = #{id}
+    </update>
 
     <select id="findById" resultType="User">
         select * from users where id = #{id}

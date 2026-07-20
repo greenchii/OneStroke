@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.onestroke.onestroke.mapper.ShopMapper">
+    <resultMap id="CartItemMap" type="ShopCartItem">
+        <id property="id" column="cart_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="productId" column="product_id"/>
+        <result property="quantity" column="quantity"/>
+        <association property="product" javaType="ShopProduct">
+            <id property="id" column="product_id"/>
+            <result property="name" column="name"/>
+            <result property="category" column="category"/>
+            <result property="price" column="price"/>
+            <result property="image" column="image"/>
+            <result property="featured" column="featured"/>
+            <result property="size" column="size"/>
+            <result property="stock" column="stock"/>
+        </association>
+    </resultMap>
+
+    <insert id="insertCartItem">
+        insert into shop_cart_items (user_id, product_id, quantity)
+        values (#{userId}, #{productId}, #{quantity})
+    </insert>
+
+    <update id="updateCartItem">
+        update shop_cart_items
+        set quantity = #{quantity},
+            updated_at = current_timestamp
+        where user_id = #{userId} and product_id = #{productId}
+    </update>
+
+    <delete id="deleteCartItem">
+        delete from shop_cart_items where user_id = #{userId} and product_id = #{productId}
+    </delete>
+
+    <select id="findCategories" resultType="ShopCategory">
+        select * from shop_categories order by sort_order asc, id asc
+    </select>
+
+    <select id="findProducts" resultType="ShopProduct">
+        select * from shop_products
+        where stock > 0
+        <if test="category != null and category != ''">
+            and category = #{category}
+        </if>
+        <if test="featured != null">
+            and featured = #{featured}
+        </if>
+        order by featured desc, id asc
+    </select>
+
+    <select id="findProductById" resultType="ShopProduct">
+        select * from shop_products where id = #{id}
+    </select>
+
+    <select id="findCartItem" resultType="ShopCartItem">
+        select * from shop_cart_items where user_id = #{userId} and product_id = #{productId}
+    </select>
+
+    <select id="findCartItems" resultMap="CartItemMap">
+        select
+            c.id as cart_id,
+            c.user_id,
+            c.product_id,
+            c.quantity,
+            p.name,
+            p.category,
+            p.price,
+            p.image,
+            p.featured,
+            p.size,
+            p.stock
+        from shop_cart_items c
+        join shop_products p on p.id = c.product_id
+        where c.user_id = #{userId}
+        order by c.id asc
+    </select>
+</mapper>
