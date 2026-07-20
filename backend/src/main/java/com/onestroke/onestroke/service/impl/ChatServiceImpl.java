@@ -10,14 +10,17 @@ import com.onestroke.onestroke.pojo.Conversation;
 import com.onestroke.onestroke.realtime.RealtimeEvent;
 import com.onestroke.onestroke.realtime.RealtimeEventPublisher;
 import com.onestroke.onestroke.service.ChatService;
+import com.onestroke.onestroke.vo.ChatMessagePageVo;
 import com.onestroke.onestroke.vo.ChatMessageVo;
 import com.onestroke.onestroke.vo.ConversationReadVo;
+import com.onestroke.onestroke.vo.ConversationUpdatedVo;
 import com.onestroke.onestroke.vo.ConversationVo;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -76,14 +79,20 @@ public class ChatServiceImpl implements ChatService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ChatMessageVo> listMessages(Long userId, Long conversationId, Long beforeId, int pageSize) {
+    public ChatMessagePageVo listMessages(Long userId, Long conversationId, Long beforeId, int pageSize) {
         requireMember(conversationId, userId);
         if (pageSize < 1 || pageSize > 100 || (beforeId != null && beforeId < 1)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "Invalid message pagination");
         }
-        List<ChatMessage> messages = new ArrayList<>(chatMapper.listMessages(conversationId, beforeId, pageSize));
+        List<ChatMessage> messages = new ArrayList<>(chatMapper.listMessages(conversationId, beforeId, pageSize + 1));
+        boolean hasMore = messages.size() > pageSize;
+        if (hasMore) {
+            messages.remove(messages.size() - 1);
+        }
+        Long nextBeforeId = hasMore && !messages.isEmpty() ? messages.get(messages.size() - 1).getId() : null;
         Collections.reverse(messages);
-        return messages.stream().map(message -> toVo(message, userId)).toList();
+        return new ChatMessagePageVo(
+                messages.stream().map(message -> toVo(message, userId)).toList(), nextBeforeId, hasMore);
     }
 
     @Override
@@ -118,14 +127,28 @@ public class ChatServiceImpl implements ChatService {
         message.setContent("text".equals(request.getType()) ? request.getContent().trim() : null);
         message.setImage("image".equals(request.getType()) ? request.getImage().trim() : null);
         message.setSentAt(LocalDateTime.now());
-        chatMapper.insertMessage(message);
+        try {
+            chatMapper.insertMessage(message);
+        } catch (DuplicateKeyException exception) {
+            ChatMessage winner = clientMessageId == null
+                    ? null
+                    : chatMapper.findMessageByClientId(userId, clientMessageId);
+            if (winner != null) {
+                return toVo(winner, userId);
+            }
+            throw new BusinessException(ErrorCode.CONFLICT, "Message idempotency conflict");
+        }
         chatMapper.touchConversation(conversationId);
 
         ChatMessageVo messageVo = toVo(message, userId);
-        realtimeEventPublisher.publishAfterCommit(memberIds, "chat",
-                RealtimeEvent.of("CHAT_MESSAGE_CREATED", messageVo));
-        realtimeEventPublisher.publishAfterCommit(memberIds, "chat",
-                RealtimeEvent.of("CONVERSATION_UPDATED", Map.of("conversationId", conversationId)));
+        for (Long memberId : memberIds) {
+            realtimeEventPublisher.publishAfterCommit(List.of(memberId), "chat",
+                    RealtimeEvent.of("CHAT_MESSAGE_CREATED", toVo(message, memberId)));
+            realtimeEventPublisher.publishAfterCommit(List.of(memberId), "chat",
+                    RealtimeEvent.of("CONVERSATION_UPDATED", new ConversationUpdatedVo(
+                            conversationId, messagePreview(message), message.getSentAt(),
+                            chatMapper.countUnread(conversationId, memberId))));
+        }
         return messageVo;
     }
 
@@ -157,6 +180,23 @@ public class ChatServiceImpl implements ChatService {
         if ("image".equals(request.getType()) && !StringUtils.hasText(request.getImage())) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "Image URL is required");
         }
+        if ("image".equals(request.getType()) && !isHttpUrl(request.getImage().trim())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "Image URL must use http or https");
+        }
+    }
+
+    private boolean isHttpUrl(String value) {
+        try {
+            URI uri = new URI(value);
+            return ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+                    && StringUtils.hasText(uri.getHost());
+        } catch (URISyntaxException exception) {
+            return false;
+        }
+    }
+
+    private String messagePreview(ChatMessage message) {
+        return "image".equals(message.getType()) ? message.getImage() : message.getContent();
     }
 
     private String normalizeNullable(String value) {

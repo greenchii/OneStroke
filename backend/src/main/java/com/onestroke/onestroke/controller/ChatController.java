@@ -5,6 +5,7 @@ import com.onestroke.onestroke.dto.ChatMessageRequest;
 import com.onestroke.onestroke.dto.ConversationReadRequest;
 import com.onestroke.onestroke.security.SecurityUtils;
 import com.onestroke.onestroke.service.ChatService;
+import com.onestroke.onestroke.vo.ChatMessagePageVo;
 import com.onestroke.onestroke.vo.ChatMessageVo;
 import com.onestroke.onestroke.vo.ConversationReadVo;
 import com.onestroke.onestroke.vo.ConversationVo;
@@ -33,7 +34,7 @@ public class ChatController {
     }
 
     @GetMapping("/conversations/{id}/messages")
-    public ApiResponse<List<ChatMessageVo>> listMessages(
+    public ApiResponse<ChatMessagePageVo> listMessages(
             @PathVariable Long id,
             @RequestParam(required = false) Long beforeId,
             @RequestParam(defaultValue = "20") int pageSize) {
