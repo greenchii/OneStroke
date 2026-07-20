@@ -145,6 +145,7 @@ async function loadRelationships() {
     friends.forEach((friend) => friendIds.add(friend.id))
     serverPendingTargetIds.clear()
     sentRequests.items.forEach((request) => serverPendingTargetIds.add(request.user.id))
+    sentRequestIds.clear()
     relationshipStatus.value = ''
   } catch (requestError) {
     if (sequence === relationshipRequestSequence) {

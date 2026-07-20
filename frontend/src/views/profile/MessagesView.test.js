@@ -232,6 +232,16 @@ describe('MessagesView', () => {
   })
 
   it('searches users, exposes role and school, and sends a friend request', async () => {
+    let sentRelationshipLoads = 0
+    mocks.listFriendRequests.mockImplementation((params) => {
+      if (params.type !== 'sent') return Promise.resolve(friendPage)
+      sentRelationshipLoads += 1
+      return Promise.resolve(sentRelationshipLoads === 1 ? emptyRequestPage : {
+        ...emptyRequestPage,
+        total: 1,
+        items: [{ id: 12, status: 'pending', user: { id: 11, name: '陈墨' } }],
+      })
+    })
     const wrapper = mountMessages()
     await flushPromises()
 
@@ -253,6 +263,58 @@ describe('MessagesView', () => {
     await wrapper.get('[data-test="user-search-submit"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-test="friend-send-11"]').text()).toContain('已申请')
+  })
+
+  it('clears an optimistic sent relationship after a successful rejected-event snapshot', async () => {
+    let sentRelationshipLoads = 0
+    mocks.listFriendRequests.mockImplementation((params) => {
+      if (params.type !== 'sent') return Promise.resolve(friendPage)
+      sentRelationshipLoads += 1
+      if (sentRelationshipLoads === 2) {
+        return Promise.resolve({
+          ...emptyRequestPage,
+          total: 1,
+          items: [{ id: 12, status: 'pending', user: { id: 11, name: '陈墨' } }],
+        })
+      }
+      return Promise.resolve(emptyRequestPage)
+    })
+    const wrapper = mountMessages()
+    await flushPromises()
+    await wrapper.get('[data-test="user-search-submit"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="friend-send-11"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="friend-send-11"]').text()).toContain('已申请')
+
+    mocks.realtimeOptions.onEvent({ type: 'FRIEND_REQUEST_REJECTED' })
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="friend-send-11"]').text()).toContain('加好友')
+    expect(wrapper.get('[data-test="friend-send-11"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('keeps an optimistic sent relationship when relationship refresh fails', async () => {
+    let sentRelationshipLoads = 0
+    mocks.listFriendRequests.mockImplementation((params) => {
+      if (params.type !== 'sent') return Promise.resolve(friendPage)
+      sentRelationshipLoads += 1
+      return sentRelationshipLoads === 1
+        ? Promise.resolve(emptyRequestPage)
+        : Promise.reject(new Error('关系刷新失败'))
+    })
+    const wrapper = mountMessages()
+    await flushPromises()
+    await wrapper.get('[data-test="user-search-submit"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="friend-send-11"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="friend-send-11"]').text()).toContain('已申请')
+
+    mocks.realtimeOptions.onEvent({ type: 'FRIEND_REQUEST_REJECTED' })
+    await flushPromises()
+    expect(wrapper.get('[data-test="friend-send-11"]').text()).toContain('已申请')
+    expect(wrapper.get('[data-test="friend-send-11"]').attributes('disabled')).toBeDefined()
   })
 
   it('merges friends and sent pending requests into search relationship states', async () => {
