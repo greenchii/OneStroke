@@ -32,13 +32,14 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
             throw invalidToken();
         }
 
+        Long userId;
         try {
-            Long userId = jwtService.parseUserId(authorization.substring(BEARER_PREFIX.length()));
-            accessor.setUser(new UsernamePasswordAuthenticationToken(userId.toString(), null, List.of()));
-            return MessageBuilder.createMessage(message.getPayload(), accessor.getMessageHeaders());
+            userId = jwtService.parseUserId(authorization.substring(BEARER_PREFIX.length()));
         } catch (RuntimeException exception) {
             throw invalidToken();
         }
+        accessor.setUser(new UsernamePasswordAuthenticationToken(userId.toString(), null, List.of()));
+        return MessageBuilder.createMessage(message.getPayload(), accessor.getMessageHeaders());
     }
 
     private AccessDeniedException invalidToken() {

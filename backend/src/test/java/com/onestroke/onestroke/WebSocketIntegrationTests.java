@@ -3,16 +3,21 @@ package com.onestroke.onestroke;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.onestroke.onestroke.realtime.RealtimeEvent;
 import com.onestroke.onestroke.realtime.StompRealtimeEventPublisher;
 import com.onestroke.onestroke.security.JwtProperties;
 import com.onestroke.onestroke.security.JwtService;
 import com.onestroke.onestroke.security.WebSocketAuthInterceptor;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -76,11 +81,55 @@ class WebSocketIntegrationTests {
     void realtimeEventIsSentImmediatelyWithoutTransaction() {
         SimpMessagingTemplate messagingTemplate = mock(SimpMessagingTemplate.class);
         StompRealtimeEventPublisher publisher = new StompRealtimeEventPublisher(messagingTemplate);
-        RealtimeEvent event = RealtimeEvent.of("notification.created", Map.of("notificationId", 3L));
+        RealtimeEvent event = RealtimeEvent.of("friend.request.created", Map.of("requestId", 3L));
 
-        publisher.publishAfterCommit(List.of(42L), "notifications", event);
+        publisher.publishAfterCommit(List.of(42L), "friends", event);
 
-        verify(messagingTemplate).convertAndSendToUser("42", "/queue/notifications", event);
+        verify(messagingTemplate).convertAndSendToUser("42", "/queue/friends", event);
+    }
+
+    @Test
+    void realtimeEventSerializesWithStableWireFieldNames() throws Exception {
+        RealtimeEvent event = RealtimeEvent.of("chat.message.created", Map.of("messageId", 9L));
+        ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+
+        JsonNode json = objectMapper.readTree(objectMapper.writeValueAsBytes(event));
+
+        assertThat(json.properties()).extracting(Map.Entry::getKey)
+                .containsExactlyInAnyOrderElementsOf(Set.of("type", "payload", "timestamp"));
+        assertThat(json.path("type").asText()).isEqualTo("chat.message.created");
+        assertThat(json.path("payload").path("messageId").asLong()).isEqualTo(9L);
+        assertThat(json.path("timestamp").isTextual()).isTrue();
+    }
+
+    @Test
+    void unsupportedQueueIsRejected() {
+        SimpMessagingTemplate messagingTemplate = mock(SimpMessagingTemplate.class);
+        StompRealtimeEventPublisher publisher = new StompRealtimeEventPublisher(messagingTemplate);
+        RealtimeEvent event = RealtimeEvent.of("unknown", Map.of());
+
+        assertThatThrownBy(() -> publisher.publishAfterCommit(List.of(42L), "admin", event))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Unsupported realtime queue: admin");
+        verifyNoInteractions(messagingTemplate);
+    }
+
+    @Test
+    void transactionUsesRecipientSnapshotTakenWhenPublishIsRequested() {
+        SimpMessagingTemplate messagingTemplate = mock(SimpMessagingTemplate.class);
+        StompRealtimeEventPublisher publisher = new StompRealtimeEventPublisher(messagingTemplate);
+        TransactionTemplate transactions = transactionTemplate();
+        RealtimeEvent event = RealtimeEvent.of("chat.message.created", Map.of("messageId", 10L));
+        List<Long> recipients = new ArrayList<>(List.of(42L));
+
+        transactions.executeWithoutResult(status -> {
+            publisher.publishAfterCommit(recipients, "chat", event);
+            recipients.add(84L);
+            verifyNoInteractions(messagingTemplate);
+        });
+
+        verify(messagingTemplate).convertAndSendToUser("42", "/queue/chat", event);
+        verify(messagingTemplate, never()).convertAndSendToUser("84", "/queue/chat", event);
     }
 
     private Message<byte[]> connectMessage(String authorization) {
