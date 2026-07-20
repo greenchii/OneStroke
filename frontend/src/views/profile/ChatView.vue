@@ -1,181 +1,329 @@
+<script setup>
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  listConversations,
+  listMessages,
+  markConversationRead,
+  sendChatMessage,
+} from '../../api/chat'
+import { uploadChatImage } from '../../api/file'
+import { connectRealtime } from '../../services/realtime'
+import { useAuthStore } from '../../stores/auth'
+
+const PAGE_SIZE = 20
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+
+const conversations = ref([])
+const activeId = ref(null)
+const messages = ref([])
+const beforeId = ref(null)
+const hasMore = ref(false)
+const draft = ref('')
+const loading = ref(false)
+const historyLoading = ref(false)
+const sending = ref(false)
+const uploading = ref(false)
+const error = ref('')
+const realtimeState = ref('')
+let disconnectRealtime
+let conversationRequest = 0
+let historyRequest = 0
+
+const activeConversation = computed(() => (
+  conversations.value.find((conversation) => conversation.id === activeId.value) || null
+))
+
+function asConversationId(value) {
+  const id = Number(value)
+  return Number.isSafeInteger(id) && id > 0 ? id : null
+}
+
+function formatTime(value) {
+  if (!value) return ''
+  return new Intl.DateTimeFormat('zh-CN', {
+    month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+  }).format(new Date(value))
+}
+
+function mergeMessage(message) {
+  const index = messages.value.findIndex((item) => (
+    (message.clientMessageId && item.clientMessageId === message.clientMessageId)
+    || (message.id && item.id === message.id)
+  ))
+  if (index === -1) messages.value.push(message)
+  else messages.value.splice(index, 1, { ...messages.value[index], ...message, pending: false })
+}
+
+async function refreshConversations() {
+  const request = ++conversationRequest
+  const result = await listConversations()
+  if (request !== conversationRequest) return
+  conversations.value = result
+}
+
+async function loadHistory(id, { older = false } = {}) {
+  if (!id || (older && historyLoading.value)) return
+  const request = ++historyRequest
+  const params = older ? { beforeId: beforeId.value, pageSize: PAGE_SIZE } : { pageSize: PAGE_SIZE }
+  historyLoading.value = true
+  error.value = ''
+  try {
+    const page = await listMessages(id, params)
+    if (request !== historyRequest || id !== activeId.value) return
+    messages.value = older ? [...page.items, ...messages.value] : page.items
+    beforeId.value = page.nextBeforeId
+    hasMore.value = page.hasMore
+    if (!older) {
+      await markConversationRead(id, {})
+      const conversation = conversations.value.find((item) => item.id === id)
+      if (conversation) conversation.unreadCount = 0
+    }
+  } catch (requestError) {
+    if (request === historyRequest) error.value = requestError.message || '聊天记录加载失败'
+  } finally {
+    if (request === historyRequest) historyLoading.value = false
+  }
+}
+
+async function activateConversation(id, { navigate = false } = {}) {
+  if (!id) return
+  activeId.value = id
+  messages.value = []
+  beforeId.value = null
+  hasMore.value = false
+  if (navigate) await router.push(`/chat/${id}`)
+  await loadHistory(id)
+}
+
+async function sendPayload(payload, optimistic) {
+  if (!activeId.value || sending.value || uploading.value) return
+  sending.value = true
+  mergeMessage(optimistic)
+  try {
+    mergeMessage(await sendChatMessage(activeId.value, payload))
+    void refreshConversations().catch((requestError) => {
+      error.value = requestError.message || '会话刷新失败'
+    })
+  } catch (requestError) {
+    messages.value = messages.value.filter((message) => message.clientMessageId !== payload.clientMessageId)
+    error.value = requestError.message || '消息发送失败'
+  } finally {
+    sending.value = false
+  }
+}
+
+async function sendText() {
+  const content = draft.value.trim()
+  if (!content || sending.value || uploading.value || !activeId.value) return
+  const clientMessageId = crypto.randomUUID()
+  const payload = { clientMessageId, type: 'text', content, image: null }
+  draft.value = ''
+  await sendPayload(payload, { ...payload, conversationId: activeId.value, mine: true, pending: true })
+}
+
+async function sendImage(event) {
+  const input = event.currentTarget || event.target
+  const file = input.files?.[0]
+  if (!file || uploading.value || sending.value || !activeId.value) return
+  uploading.value = true
+  error.value = ''
+  try {
+    const uploaded = await uploadChatImage(file)
+    const clientMessageId = crypto.randomUUID()
+    const payload = {
+      clientMessageId, type: 'image', content: null, image: uploaded.url,
+    }
+    uploading.value = false
+    await sendPayload(payload, { ...payload, conversationId: activeId.value, mine: true, pending: true })
+  } catch (requestError) {
+    error.value = requestError.message || '图片上传失败'
+  } finally {
+    uploading.value = false
+    if (input) input.value = ''
+  }
+}
+
+function updateConversation(payload) {
+  const index = conversations.value.findIndex((item) => item.id === payload.conversationId)
+  if (index === -1) {
+    void refreshConversations().catch(() => {})
+    return
+  }
+  const updated = { ...conversations.value[index], ...payload }
+  if (payload.conversationId === activeId.value) updated.unreadCount = 0
+  conversations.value.splice(index, 1)
+  conversations.value.unshift(updated)
+}
+
+function handleRealtimeEvent(event) {
+  const payload = event?.payload || {}
+  if (event?.type === 'CHAT_MESSAGE_CREATED') {
+    if (payload.conversationId === activeId.value) {
+      mergeMessage(payload)
+      void loadHistory(activeId.value)
+    }
+    void refreshConversations().catch(() => {})
+  } else if (event?.type === 'CONVERSATION_UPDATED') {
+    updateConversation(payload)
+    void refreshConversations().catch(() => {})
+  } else if (event?.type === 'CONVERSATION_CREATED') {
+    void refreshConversations().catch(() => {})
+  }
+}
+
+function handleRealtimeState(state) {
+  const wasReconnecting = realtimeState.value === 'reconnecting'
+  realtimeState.value = state
+  if (state === 'connected' && wasReconnecting) {
+    void (async () => {
+      try {
+        await refreshConversations()
+        if (activeId.value) await loadHistory(activeId.value)
+      } catch (requestError) {
+        error.value = requestError.message || '聊天刷新失败'
+      }
+    })()
+  }
+}
+
+onMounted(async () => {
+  loading.value = true
+  try {
+    await refreshConversations()
+    const routedId = asConversationId(route.params.conversationId)
+    const initialId = conversations.value.some((item) => item.id === routedId)
+      ? routedId
+      : conversations.value[0]?.id
+    if (initialId) await activateConversation(initialId)
+  } catch (requestError) {
+    error.value = requestError.message || '会话加载失败'
+  } finally {
+    loading.value = false
+  }
+
+  if (typeof auth.token === 'string' && auth.token.trim()) {
+    disconnectRealtime = connectRealtime({
+      token: auth.token,
+      onEvent: handleRealtimeEvent,
+      onState: handleRealtimeState,
+    })
+  } else {
+    realtimeState.value = '请先登录以接收实时消息'
+  }
+})
+
+watch(() => route.params.conversationId, (value) => {
+  const id = asConversationId(value)
+  if (id && id !== activeId.value && conversations.value.some((item) => item.id === id)) {
+    void activateConversation(id)
+  }
+})
+
+onUnmounted(() => disconnectRealtime?.())
+</script>
+
 <template>
   <div class="chat-page">
     <aside class="chat-list">
       <h3>消息列表</h3>
-      <div class="chat-contact active">
-        <span>晨</span>
-        <div><strong>李晨</strong><p>你：好的！明天见</p></div>
-        <em>刚刚</em>
-      </div>
-      <div v-for="(item, index) in ['王小明', '李小雯', '李小雯', '李小雯', '李小雯', '李小雯', '李小雯', '李小雯']" :key="`${item}-${index}`" class="chat-contact">
-        <span>{{ item.slice(0, 1) }}</span>
-        <div><strong>{{ item }}</strong><p>你的字写得真好看！</p></div>
-        <em>昨天</em>
-      </div>
+      <div v-if="loading" class="chat-state">加载中...</div>
+      <div v-else-if="!conversations.length" class="chat-state">暂无会话</div>
+      <button
+        v-for="conversation in conversations"
+        :key="conversation.id"
+        :data-test="`conversation-${conversation.id}`"
+        class="chat-contact"
+        :class="{ active: conversation.id === activeId }"
+        type="button"
+        @click="activateConversation(conversation.id, { navigate: true })"
+      >
+        <span>{{ conversation.peerUser?.avatarText || conversation.peerUser?.name?.slice(0, 1) }}</span>
+        <div>
+          <strong>{{ conversation.peerUser?.name }}</strong>
+          <p>{{ conversation.lastMessage || '开始聊天吧' }}</p>
+        </div>
+        <em>
+          {{ formatTime(conversation.lastMessageAt) }}
+          <b v-if="conversation.unreadCount" class="unread">{{ conversation.unreadCount }}</b>
+        </em>
+      </button>
     </aside>
-    <section class="chat-main">
+
+    <section v-if="activeConversation" class="chat-main">
       <header class="chat-header">
-        <router-link to="/profile">‹</router-link>
-        <span>晨</span>
-        <div><strong>李晨</strong><p>在线 · 六年级书法爱好者</p></div>
-        <b>▧ ···</b>
+        <router-link to="/messages">‹</router-link>
+        <span>{{ activeConversation.peerUser?.avatarText || activeConversation.peerUser?.name?.slice(0, 1) }}</span>
+        <div>
+          <strong>{{ activeConversation.peerUser?.name }}</strong>
+          <p>{{ activeConversation.peerUser?.grade || (activeConversation.peerUser?.role === 'teacher' ? '教师' : '书法爱好者') }}</p>
+        </div>
+        <b>{{ realtimeState === 'reconnecting' ? '重连中...' : '' }}</b>
       </header>
-      <main class="chat-body">
-        <div class="bubble-row left"><span>晨</span><p>你最近练的永字八法写得好棒！</p></div>
-        <div class="bubble-row right"><p>谢谢！我练了好久呢，你的隶书也超棒！</p></div>
-        <div class="bubble-row left image"><span>晨</span><img src="https://images.unsplash.com/photo-1604537529428-15bcbeecfe4d?auto=format&fit=crop&w=500&q=80" alt="聊天图片" /></div>
-        <div class="bubble-row right"><p>好的！明天一起去社区分享吧！</p></div>
+
+      <main class="chat-body" data-test="chat-messages">
+        <button v-if="hasMore" data-test="load-more" class="load-more" :disabled="historyLoading" @click="loadHistory(activeId, { older: true })">
+          {{ historyLoading ? '加载中...' : '加载更早消息' }}
+        </button>
+        <div v-for="(message, index) in messages" :key="message.id || message.clientMessageId || index" class="bubble-row" :class="message.mine ? 'right' : 'left'">
+          <span v-if="!message.mine">{{ activeConversation.peerUser?.avatarText || activeConversation.peerUser?.name?.slice(0, 1) }}</span>
+          <p v-if="message.type === 'text'" data-test="message-text" :class="{ pending: message.pending }">{{ message.content }}</p>
+          <img v-else-if="message.type === 'image'" :src="message.image" alt="聊天图片" :class="{ pending: message.pending }" />
+        </div>
+        <div v-if="error" data-test="chat-error" class="chat-error">{{ error }}</div>
       </main>
+
       <footer class="chat-input">
-        <button>▧</button>
-        <input placeholder="发消息..." />
-        <button class="send">➤</button>
+        <label class="image-picker" :class="{ disabled: uploading || sending }">
+          {{ uploading ? '上传中' : '图片' }}
+          <input
+            data-test="chat-image-input"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            :disabled="uploading || sending"
+            @change="sendImage"
+          />
+        </label>
+        <input v-model="draft" data-test="chat-input" placeholder="发消息..." :disabled="sending || uploading" @keyup.enter="sendText" />
+        <button data-test="chat-send" class="send" type="button" :disabled="sending || uploading || !draft.trim()" @click="sendText">➤</button>
       </footer>
     </section>
+    <section v-else class="chat-empty">选择一个会话开始聊天</section>
   </div>
 </template>
 
 <style scoped>
-.chat-page {
-  margin: -24px -24px -40px;
-  height: 100vh;
-  display: grid;
-  grid-template-columns: 285px 1fr;
-  background: #f2f2f4;
-}
-
-.chat-list {
-  border-right: 1px solid #ddd;
-  background: #fff;
-}
-
-.chat-list h3 {
-  height: 30px;
-  margin: 0;
-  padding-left: 0;
-  line-height: 30px;
-}
-
-.chat-contact {
-  height: 64px;
-  padding: 0 14px;
-  display: grid;
-  grid-template-columns: 44px 1fr 42px;
-  gap: 10px;
-  align-items: center;
-}
-
-.chat-contact.active {
-  background: var(--primary-soft);
-}
-
-.chat-contact span,
-.chat-header span,
-.bubble-row span {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  color: #16b887;
-  background: #def8ed;
-  font-weight: 900;
-}
-
-.chat-contact p,
-.chat-contact em,
-.chat-header p {
-  margin: 2px 0 0;
-  color: var(--muted);
-  font-size: 12px;
-  font-style: normal;
-}
-
-.chat-main {
-  display: grid;
-  grid-template-rows: 64px 1fr 64px;
-}
-
-.chat-header {
-  padding: 0 24px;
-  display: grid;
-  grid-template-columns: 24px 42px 1fr 80px;
-  align-items: center;
-  gap: 12px;
-  border-bottom: 1px solid #ddd;
-  background: #fff;
-}
-
-.chat-header a {
-  font-size: 30px;
-}
-
-.chat-header b {
-  text-align: right;
-}
-
-.chat-body {
-  position: relative;
-  padding: 16px 20px;
-}
-
-.bubble-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 40px;
-}
-
-.bubble-row p {
-  max-width: 420px;
-  margin: 0;
-  padding: 16px;
-  border-radius: 14px;
-  background: #fff;
-}
-
-.bubble-row.right {
-  justify-content: flex-end;
-}
-
-.bubble-row.right p {
-  color: #fff;
-  background: var(--primary);
-}
-
-.bubble-row.image img {
-  width: 225px;
-  height: 145px;
-  border-radius: 12px;
-  object-fit: cover;
-}
-
-.chat-input {
-  padding: 12px 16px;
-  display: grid;
-  grid-template-columns: 32px 1fr 44px;
-  gap: 12px;
-  border-top: 1px solid #ddd;
-  background: #fff;
-}
-
-.chat-input input {
-  border: 0;
-  border-radius: 999px;
-  padding: 0 18px;
-  background: #f2f2f4;
-  outline: 0;
-}
-
-.chat-input button {
-  border: 0;
-  border-radius: 50%;
-  color: var(--muted);
-  background: transparent;
-}
-
-.chat-input .send {
-  color: #fff;
-  background: var(--primary);
-}
+.chat-page { margin: -24px -24px -40px; height: 100vh; display: grid; grid-template-columns: 285px 1fr; background: #f2f2f4; }
+.chat-list { overflow-y: auto; border-right: 1px solid #ddd; background: #fff; }
+.chat-list h3 { height: 44px; margin: 0; padding: 0 14px; line-height: 44px; }
+.chat-state, .chat-empty { padding: 28px; color: var(--muted); text-align: center; }
+.chat-contact { width: 100%; min-height: 70px; padding: 8px 14px; display: grid; grid-template-columns: 44px 1fr 62px; gap: 10px; align-items: center; border: 0; text-align: left; background: #fff; cursor: pointer; }
+.chat-contact.active { background: var(--primary-soft); }
+.chat-contact span, .chat-header span, .bubble-row > span { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #16b887; background: #def8ed; font-weight: 900; }
+.chat-contact p, .chat-contact em, .chat-header p { overflow: hidden; margin: 2px 0 0; color: var(--muted); font-size: 12px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.chat-contact em { text-align: right; }
+.unread { min-width: 18px; height: 18px; margin: 4px 0 0 auto; display: grid; place-items: center; border-radius: 9px; color: #fff; background: var(--primary); }
+.chat-main { min-width: 0; display: grid; grid-template-rows: 64px 1fr 64px; }
+.chat-header { padding: 0 24px; display: grid; grid-template-columns: 24px 42px 1fr 80px; align-items: center; gap: 12px; border-bottom: 1px solid #ddd; background: #fff; }
+.chat-header a { font-size: 30px; }
+.chat-header b { color: var(--muted); font-size: 12px; text-align: right; }
+.chat-body { overflow-y: auto; position: relative; padding: 16px 20px; }
+.load-more { margin: 0 auto 20px; display: block; border: 0; color: var(--primary); background: transparent; cursor: pointer; }
+.bubble-row { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
+.bubble-row p { max-width: 420px; margin: 0; padding: 12px 16px; border-radius: 14px; background: #fff; }
+.bubble-row.right { justify-content: flex-end; }
+.bubble-row.right p { color: #fff; background: var(--primary); }
+.bubble-row img { width: 225px; max-height: 240px; border-radius: 12px; object-fit: cover; }
+.pending { opacity: .55; }
+.chat-error { color: #d44; text-align: center; }
+.chat-input { padding: 12px 16px; display: grid; grid-template-columns: 62px 1fr 44px; gap: 12px; border-top: 1px solid #ddd; background: #fff; }
+.chat-input > input { border: 0; border-radius: 999px; padding: 0 18px; background: #f2f2f4; outline: 0; }
+.image-picker { display: grid; place-items: center; border-radius: 12px; color: var(--primary); background: var(--primary-faint); cursor: pointer; font-size: 13px; }
+.image-picker.disabled { opacity: .55; cursor: default; }
+.image-picker input { display: none; }
+.chat-input button { border: 0; border-radius: 50%; color: #fff; background: var(--primary); cursor: pointer; }
+.chat-input button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 760px) { .chat-page { grid-template-columns: 110px 1fr; } .chat-contact { grid-template-columns: 38px 1fr; padding: 8px; } .chat-contact em, .chat-contact p { display: none; } }
 </style>

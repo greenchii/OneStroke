@@ -14,6 +14,7 @@ const migratedViews = {
   'work/WorksView.vue': ['../../api/work'],
   'profile/ProfileView.vue': ['../../api/auth', '../../api/course', '../../api/work'],
   'profile/MessagesView.vue': ['../../api/notification', '../../api/friend', '../../services/realtime'],
+  'profile/ChatView.vue': ['../../api/chat', '../../api/file', '../../services/realtime'],
 }
 
 const blockedMockImports = [

@@ -14,6 +14,7 @@ const form = reactive({
   account: '',
   password: '',
   name: '',
+  role: 'student',
 })
 
 async function submit() {
@@ -22,7 +23,7 @@ async function submit() {
     const payload = {
       account: form.account,
       password: form.password,
-      ...(mode.value === 'register' ? { name: form.name } : {}),
+      ...(mode.value === 'register' ? { name: form.name, role: form.role } : {}),
     }
     await auth[mode.value](payload)
     await router.push('/home')
@@ -53,22 +54,26 @@ async function submit() {
     <section class="login-panel">
       <div class="mode-switch">
         <button :class="{ active: mode === 'login' }" @click="mode = 'login'">登录</button>
-        <button :class="{ active: mode === 'register' }" @click="mode = 'register'">注册</button>
+        <button data-test="register-mode" :class="{ active: mode === 'register' }" @click="mode = 'register'">注册</button>
       </div>
       <h1>{{ mode === 'login' ? '欢迎回来！' : '创建账号' }}</h1>
       <p class="muted">{{ mode === 'login' ? '请输入您的账号信息继续学习' : '注册后即可开始练字计划' }}</p>
       <form class="login-form" @submit.prevent="submit">
         <label v-if="mode === 'register'">
           <el-icon><User /></el-icon>
-          <input v-model="form.name" placeholder="请输入昵称" />
+          <input v-model="form.name" data-test="register-name" placeholder="请输入昵称" />
         </label>
+        <div v-if="mode === 'register'" class="role-picker" aria-label="注册身份">
+          <button data-test="role-student" type="button" :class="{ active: form.role === 'student' }" @click="form.role = 'student'">学生</button>
+          <button data-test="role-teacher" type="button" :class="{ active: form.role === 'teacher' }" @click="form.role = 'teacher'">老师</button>
+        </div>
         <label>
           <el-icon><User /></el-icon>
-          <input v-model="form.account" placeholder="请输入手机号/账号" />
+          <input v-model="form.account" data-test="account-input" placeholder="请输入手机号/账号" />
         </label>
         <label>
           <el-icon><Lock /></el-icon>
-          <input v-model="form.password" type="password" placeholder="请输入密码" />
+          <input v-model="form.password" data-test="password-input" type="password" placeholder="请输入密码" />
         </label>
         <div class="login-row">
           <label class="remember">
@@ -230,6 +235,27 @@ h1 {
 .login-form > label:focus-within {
   border-color: var(--primary);
   background: #fff;
+}
+
+.role-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.role-picker button {
+  height: 44px;
+  border: 1px solid var(--primary-soft);
+  border-radius: 14px;
+  color: var(--muted);
+  background: #fff;
+  cursor: pointer;
+}
+
+.role-picker button.active {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-faint);
 }
 
 .login-form input {
