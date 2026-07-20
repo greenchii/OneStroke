@@ -151,7 +151,7 @@ public class FriendServiceImpl implements FriendService {
     }
 
     private FriendRequest transitionWithPairLock(Long userId, Long requestId, String toStatus) {
-        FriendRequest snapshot = friendMapper.findRequestById(requestId);
+        FriendRequest snapshot = friendMapper.findRequestByIdForUpdate(requestId);
         if (snapshot == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "Friend request not found");
         }

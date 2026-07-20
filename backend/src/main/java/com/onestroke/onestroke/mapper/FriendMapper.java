@@ -11,6 +11,7 @@ public interface FriendMapper {
                                   @Param("secondUserId") Long secondUserId);
     boolean areFriends(@Param("userId") Long userId, @Param("friendUserId") Long friendUserId);
     FriendRequest findRequestById(@Param("id") Long id);
+    FriendRequest findRequestByIdForUpdate(@Param("id") Long id);
     FriendRequest findPendingBetween(@Param("userA") Long userA, @Param("userB") Long userB);
     int insertRequest(FriendRequest request);
     int transitionRequest(@Param("id") Long id, @Param("recipientId") Long recipientId,

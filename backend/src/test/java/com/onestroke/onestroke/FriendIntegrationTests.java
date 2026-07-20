@@ -1,6 +1,7 @@
 package com.onestroke.onestroke;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.when;
@@ -16,6 +17,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.onestroke.onestroke.common.BusinessException;
+import com.onestroke.onestroke.common.ErrorCode;
+import com.onestroke.onestroke.mapper.ChatMapper;
 import com.onestroke.onestroke.mapper.FriendMapper;
 import com.onestroke.onestroke.mapper.UserMapper;
 import com.onestroke.onestroke.pojo.FriendRequest;
@@ -23,6 +27,7 @@ import com.onestroke.onestroke.pojo.User;
 import com.onestroke.onestroke.realtime.RealtimeEventPublisher;
 import com.onestroke.onestroke.service.ChatService;
 import com.onestroke.onestroke.service.impl.FriendServiceImpl;
+import com.onestroke.onestroke.service.impl.ChatServiceImpl;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -32,6 +37,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.mockito.InOrder;
+import org.springframework.dao.DuplicateKeyException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -205,6 +211,7 @@ class FriendIntegrationTests {
         pending.setRecipientId(2L);
         pending.setStatus("pending");
         when(friendMapper.findRequestById(77L)).thenReturn(pending);
+        when(friendMapper.findRequestByIdForUpdate(77L)).thenReturn(pending);
         User requester = new User();
         requester.setId(9L);
         UserMapper userMapper = mock(UserMapper.class);
@@ -218,7 +225,7 @@ class FriendIntegrationTests {
         service.accept(2L, 77L);
 
         List<org.mockito.invocation.Invocation> calls = new ArrayList<>(mockingDetails(friendMapper).getInvocations());
-        assertThat(calls.get(0).getMethod().getName()).isEqualTo("findRequestById");
+        assertThat(calls.get(0).getMethod().getName()).isEqualTo("findRequestByIdForUpdate");
         assertThat(calls.get(1).getMethod().getName()).isEqualTo("lockUsersForUpdate");
         assertThat(calls.get(1).getArguments()).containsExactly(2L, 9L);
         assertThat(calls.get(2).getMethod().getName()).isEqualTo("findRequestById");
@@ -241,6 +248,57 @@ class FriendIntegrationTests {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void concurrentSameDirectionRequestsProduceOnePendingAndOneConflict() throws Exception {
+        RegisteredUser requester = register("student", "同向并发甲");
+        RegisteredUser recipient = register("teacher", "同向并发乙");
+        CyclicBarrier start = new CyclicBarrier(2);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<Integer> firstStatus = executor.submit(() -> createRequestStatus(requester, recipient.id(), start));
+            Future<Integer> secondStatus = executor.submit(() -> createRequestStatus(requester, recipient.id(), start));
+            List<Integer> statuses = new ArrayList<>(List.of(firstStatus.get(), secondStatus.get()));
+            Collections.sort(statuses);
+            assertThat(statuses).containsExactly(200, 409);
+            assertThat(pendingRequestCount(requester.id(), recipient.id())).isEqualTo(1);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void directConversationUniqueConflictReturnsConversationCreatedByCompetitor() {
+        ChatMapper chatMapper = mock(ChatMapper.class);
+        when(chatMapper.findDirectConversationId("2:9")).thenReturn(null);
+        when(chatMapper.findDirectConversationIdForUpdate("2:9")).thenReturn(42L);
+        doAnswer(invocation -> {
+            throw new DuplicateKeyException("duplicate direct_pair_key");
+        }).when(chatMapper).insertConversation(any());
+
+        Long conversationId = new ChatServiceImpl(chatMapper).ensureDirectConversation(9L, 2L);
+
+        assertThat(conversationId).isEqualTo(42L);
+        assertThat(mockingDetails(chatMapper).getInvocations().stream()
+                .map(invocation -> invocation.getMethod().getName()).toList())
+                .containsExactly("findDirectConversationId", "insertConversation",
+                        "findDirectConversationIdForUpdate");
+    }
+
+    @Test
+    void directConversationUniqueConflictWithoutWinnerReturnsStableConflict() {
+        ChatMapper chatMapper = mock(ChatMapper.class);
+        when(chatMapper.findDirectConversationId("2:9")).thenReturn(null);
+        when(chatMapper.findDirectConversationIdForUpdate("2:9")).thenReturn(null);
+        doAnswer(invocation -> {
+            throw new DuplicateKeyException("duplicate direct_pair_key");
+        }).when(chatMapper).insertConversation(any());
+
+        assertThatThrownBy(() -> new ChatServiceImpl(chatMapper).ensureDirectConversation(9L, 2L))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.CONFLICT))
+                .hasMessage("Direct conversation already exists");
     }
 
     @Test

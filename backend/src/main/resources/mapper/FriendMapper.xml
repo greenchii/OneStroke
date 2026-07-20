@@ -33,6 +33,10 @@
         select * from friend_requests where id = #{id}
     </select>
 
+    <select id="findRequestByIdForUpdate" resultType="FriendRequest">
+        select * from friend_requests where id = #{id} for update
+    </select>
+
     <select id="findPendingBetween" resultType="FriendRequest">
         select * from friend_requests
         where status = 'pending'

@@ -5,6 +5,10 @@
         select id from conversations where direct_pair_key = #{directPairKey}
     </select>
 
+    <select id="findDirectConversationIdForUpdate" resultType="long">
+        select id from conversations where direct_pair_key = #{directPairKey} for update
+    </select>
+
     <insert id="insertConversation" useGeneratedKeys="true" keyProperty="id">
         insert into conversations (type, direct_pair_key)
         values (#{type}, #{directPairKey})
