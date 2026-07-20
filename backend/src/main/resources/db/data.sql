@@ -1,6 +1,25 @@
-insert into users (id, account, password_hash, name, phone, grade, school, level, following, followers, works, avatar_text)
+insert into users (id, account, password_hash, name, phone, grade, school, level, following, followers, works, avatar_text, role)
 values
-    (1, '13800000000', '$2a$10$9Dfkm6FZP/ddPqYoK.uVUOgX5IfM8cuF4f8eg54nPfY1OVrCfJDUW', '小明同学', '13800000000', '三年级', '北京市示例小学', 'Lv.5 书法秀才', 28, 156, 47, '明');
+    (1, '13800000000', '$2a$10$9Dfkm6FZP/ddPqYoK.uVUOgX5IfM8cuF4f8eg54nPfY1OVrCfJDUW', '小明同学', '13800000000', '三年级', '北京市示例小学', 'Lv.5 书法秀才', 28, 156, 47, '明', 'student'),
+    (2, 'teacher01', '$2a$10$9Dfkm6FZP/ddPqYoK.uVUOgX5IfM8cuF4f8eg54nPfY1OVrCfJDUW', '王老师', null, null, '一笔一划书法教研室', 'Lv.8 翰墨名师', 0, 0, 0, '王', 'teacher'),
+    (3, 'student02', '$2a$10$9Dfkm6FZP/ddPqYoK.uVUOgX5IfM8cuF4f8eg54nPfY1OVrCfJDUW', '李晨', null, '六年级', '北京市示例小学', 'Lv.4 墨香少年', 0, 0, 0, '晨', 'student');
+
+insert into friend_requests (id, requester_id, recipient_id, message, status)
+values (1, 3, 2, '王老师您好，我想向您请教书法。', 'pending');
+
+insert into friendships (user_id, friend_user_id)
+values (1, 3), (3, 1);
+
+insert into conversations (id, type, direct_pair_key)
+values (1, 'direct', '1:3');
+
+insert into conversation_members (conversation_id, user_id, last_read_message_id)
+values (1, 1, 2), (1, 3, 2);
+
+insert into chat_messages (id, conversation_id, sender_id, client_message_id, type, content)
+values
+    (1, 1, 1, 'seed-message-1', 'text', '你好，最近练字怎么样？'),
+    (2, 1, 3, 'seed-message-2', 'text', '进步很大，谢谢你的鼓励！');
 
 insert into assignments (
     id, title, description, requirements, sample_title, sample_image, sample_description, due_at
@@ -21,6 +40,7 @@ values
     (1, 1, 1, 'https://images.unsplash.com/photo-1596495578065-6e0763fa1178?auto=format&fit=crop&w=900&q=80', 'https://images.unsplash.com/photo-1596495578065-6e0763fa1178?auto=format&fit=crop&w=900&q=80', '请老师批改。', 'corrected', 90, 'A', '横画力度控制较好
 竖画收笔还可以再干净
 整体结构比较稳定', '王芳老师', 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80', '这次作业完成得很好，横画和竖画都有明显进步。竖画结尾的收笔动作需要再练习，可以参考示范视频继续巩固。', '2026-07-19 18:30:00', '2026-07-20 09:00:00');
+
 insert into courses (id, title, glyph, style, age, level, lessons, learned, color, teacher, students, rating, description)
 values
     (1, '楷书·永字八法', '永', '楷书', '6-12岁', '入门级', 16, 3, 'purple', '王书洁老师', 2680, 4.9, '从笔画基础到整字书写，循序渐进掌握楷书入门。'),

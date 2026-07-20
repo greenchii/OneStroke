@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.onestroke.onestroke.mapper.NotificationMapper">
+    <sql id="notificationVoColumns">
+        n.id,
+        n.actor_user_id,
+        actor.name as actor_name,
+        null as actor_avatar_text,
+        n.type,
+        n.title,
+        n.read_flag as `read`,
+        n.target_type,
+        n.target_id,
+        n.created_at
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into notifications (user_id, actor_user_id, type, title, read_flag, target_type, target_id)
+        values (#{userId}, #{actorUserId}, #{type}, #{title}, #{readFlag}, #{targetType}, #{targetId})
+    </insert>
+
+    <select id="findById" resultType="com.onestroke.onestroke.vo.NotificationVo">
+        select <include refid="notificationVoColumns"/>
+        from notifications n
+        left join users actor on actor.id = n.actor_user_id
+        where n.id = #{id} and n.user_id = #{userId}
+    </select>
+
+    <select id="list" resultType="com.onestroke.onestroke.vo.NotificationVo">
+        select <include refid="notificationVoColumns"/>
+        from notifications n
+        left join users actor on actor.id = n.actor_user_id
+        where n.user_id = #{userId}
+        <if test="type != 'all'">
+            and n.type = #{type}
+        </if>
+        order by n.created_at desc, n.id desc
+        limit #{limit} offset #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        select count(*) from notifications
+        where user_id = #{userId}
+        <if test="type != 'all'">
+            and type = #{type}
+        </if>
+    </select>
+
+    <select id="countUnread" resultType="long">
+        select count(*) from notifications
+        where user_id = #{userId} and read_flag = false
+    </select>
+
+    <select id="existsForUser" resultType="boolean">
+        select count(*) > 0 from notifications
+        where id = #{id} and user_id = #{userId}
+    </select>
+
+    <update id="markRead">
+        update notifications set read_flag = true
+        where id = #{id} and user_id = #{userId} and read_flag = false
+    </update>
+
+    <update id="markAllRead">
+        update notifications set read_flag = true
+        where user_id = #{userId} and read_flag = false
+    </update>
+</mapper>

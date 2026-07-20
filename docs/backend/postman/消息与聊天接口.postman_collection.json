@@ -5,7 +5,7 @@
   },
   "item": [
     {
-      "name": "通知列表【待实现】",
+      "name": "通知列表",
       "event": [
         {
           "listen": "test",
@@ -39,12 +39,15 @@
               "    json.data.items.forEach(function (item) {",
               "        pm.expect(item).to.be.an(\"object\");",
               "        pm.expect(item).to.have.property(\"id\");",
+              "        pm.expect(item).to.have.property(\"actorUserId\");",
+              "        pm.expect(item).to.have.property(\"actorName\");",
+              "        pm.expect(item).to.have.property(\"actorAvatarText\");",
               "        pm.expect(item).to.have.property(\"type\");",
               "        pm.expect(item).to.have.property(\"title\");",
-              "        pm.expect(item).to.have.property(\"createdAt\");",
               "        pm.expect(item).to.have.property(\"read\");",
               "        pm.expect(item).to.have.property(\"targetType\");",
               "        pm.expect(item).to.have.property(\"targetId\");",
+              "        pm.expect(item).to.have.property(\"createdAt\");",
               "    });",
               "});"
             ]
@@ -65,7 +68,7 @@
           ]
         },
         "url": {
-          "raw": "{{baseUrl}}/notifications?type=all&pageNum=1&pageSize=10",
+          "raw": "{{baseUrl}}/notifications?type=all&page=1&size=20",
           "host": [
             "{{baseUrl}}"
           ],
@@ -78,20 +81,20 @@
               "value": "all"
             },
             {
-              "key": "pageNum",
+              "key": "page",
               "value": "1"
             },
             {
-              "key": "pageSize",
-              "value": "10"
+              "key": "size",
+              "value": "20"
             }
           ]
         },
-        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。"
+        "description": "接口已在当前后端实现。"
       }
     },
     {
-      "name": "标记单条通知已读【待实现】",
+      "name": "标记单条通知已读",
       "event": [
         {
           "listen": "test",
@@ -117,7 +120,7 @@
               "// contract-shape: PUT /notifications/{notificationId}/read",
               "pm.test(\"响应 data 符合接口字段契约\", function () {",
               "    pm.expect(json.data).to.be.an(\"object\");",
-              "    pm.expect(json.data).to.have.property(\"read\");",
+              "    pm.expect(json.data).to.have.property(\"updated\");",
               "});"
             ]
           }
@@ -147,11 +150,11 @@
             "read"
           ]
         },
-        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。"
+        "description": "接口已在当前后端实现。"
       }
     },
     {
-      "name": "全部通知已读【待实现】",
+      "name": "全部通知已读",
       "event": [
         {
           "listen": "test",
@@ -206,11 +209,529 @@
             "read-all"
           ]
         },
-        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。"
+        "description": "接口已在当前后端实现。"
       }
     },
     {
-      "name": "会话列表【待实现】",
+      "name": "搜索用户",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 状态码为 2xx\", function () {",
+              "    pm.expect(pm.response.code).to.be.within(200, 299);",
+              "});",
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应符合成功信封\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "    pm.expect(json.code).to.eql(0);",
+              "    pm.expect(json.message).to.be.a(\"string\");",
+              "});",
+              "// contract-shape: GET /users/search",
+              "pm.test(\"响应 data 符合接口字段契约\", function () {",
+              "    pm.expect(json.data).to.be.an(\"object\");",
+              "    pm.expect(json.data).to.have.property(\"total\");",
+              "    pm.expect(json.data).to.have.property(\"page\");",
+              "    pm.expect(json.data).to.have.property(\"size\");",
+              "    pm.expect(json.data).to.have.property(\"items\");",
+              "    pm.expect(json.data.items).to.be.an(\"array\");",
+              "    json.data.items.forEach(function (item) {",
+              "        pm.expect(item).to.be.an(\"object\");",
+              "        pm.expect(item).to.have.property(\"id\");",
+              "        pm.expect(item).to.have.property(\"name\");",
+              "        pm.expect(item).to.have.property(\"grade\");",
+              "        pm.expect(item).to.have.property(\"school\");",
+              "        pm.expect(item).to.have.property(\"avatarText\");",
+              "        pm.expect(item).to.have.property(\"role\");",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/users/search?keyword=老师&role=teacher&page=1&size=20",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "users",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "keyword",
+              "value": "老师"
+            },
+            {
+              "key": "role",
+              "value": "teacher"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "size",
+              "value": "20"
+            }
+          ]
+        },
+        "description": "接口已在当前后端实现。"
+      }
+    },
+    {
+      "name": "发送好友申请",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 状态码为 2xx\", function () {",
+              "    pm.expect(pm.response.code).to.be.within(200, 299);",
+              "});",
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应符合成功信封\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "    pm.expect(json.code).to.eql(0);",
+              "    pm.expect(json.message).to.be.a(\"string\");",
+              "});",
+              "// contract-shape: POST /friend-requests",
+              "pm.test(\"响应 data 符合接口字段契约\", function () {",
+              "    pm.expect(json.data).to.be.an(\"object\");",
+              "    pm.expect(json.data).to.have.property(\"id\");",
+              "    pm.expect(json.data).to.have.property(\"message\");",
+              "    pm.expect(json.data).to.have.property(\"status\");",
+              "    pm.expect(json.data).to.have.property(\"user\");",
+              "    pm.expect(json.data).to.have.property(\"createdAt\");",
+              "    pm.expect(json.data).to.have.property(\"updatedAt\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/friend-requests",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "friend-requests"
+          ]
+        },
+        "description": "接口已在当前后端实现。",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"targetUserId\": \"{{friendUserId}}\",\n  \"message\": \"你好，可以加个好友吗？\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "好友申请列表",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 状态码为 2xx\", function () {",
+              "    pm.expect(pm.response.code).to.be.within(200, 299);",
+              "});",
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应符合成功信封\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "    pm.expect(json.code).to.eql(0);",
+              "    pm.expect(json.message).to.be.a(\"string\");",
+              "});",
+              "// contract-shape: GET /friend-requests",
+              "pm.test(\"响应 data 符合接口字段契约\", function () {",
+              "    pm.expect(json.data).to.be.an(\"object\");",
+              "    pm.expect(json.data).to.have.property(\"total\");",
+              "    pm.expect(json.data).to.have.property(\"page\");",
+              "    pm.expect(json.data).to.have.property(\"size\");",
+              "    pm.expect(json.data).to.have.property(\"items\");",
+              "    pm.expect(json.data.items).to.be.an(\"array\");",
+              "    json.data.items.forEach(function (item) {",
+              "        pm.expect(item).to.be.an(\"object\");",
+              "        pm.expect(item).to.have.property(\"id\");",
+              "        pm.expect(item).to.have.property(\"message\");",
+              "        pm.expect(item).to.have.property(\"status\");",
+              "        pm.expect(item).to.have.property(\"user\");",
+              "        pm.expect(item).to.have.property(\"createdAt\");",
+              "        pm.expect(item).to.have.property(\"updatedAt\");",
+              "        pm.expect(item.user).to.be.an(\"object\");",
+              "        pm.expect(item.user).to.have.property(\"id\");",
+              "        pm.expect(item.user).to.have.property(\"name\");",
+              "        pm.expect(item.user).to.have.property(\"role\");",
+              "        pm.expect(item.user).to.have.property(\"avatarText\");",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/friend-requests?type=received&status=pending&page=1&size=20",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "friend-requests"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "received"
+            },
+            {
+              "key": "status",
+              "value": "pending"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "size",
+              "value": "20"
+            }
+          ]
+        },
+        "description": "接口已在当前后端实现。"
+      }
+    },
+    {
+      "name": "接受好友申请",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 状态码为 2xx\", function () {",
+              "    pm.expect(pm.response.code).to.be.within(200, 299);",
+              "});",
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应符合成功信封\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "    pm.expect(json.code).to.eql(0);",
+              "    pm.expect(json.message).to.be.a(\"string\");",
+              "});",
+              "// contract-shape: PUT /friend-requests/{friendRequestId}/accept",
+              "pm.test(\"响应 data 符合接口字段契约\", function () {",
+              "    pm.expect(json.data).to.be.an(\"object\");",
+              "    pm.expect(json.data).to.have.property(\"status\");",
+              "    pm.expect(json.data).to.have.property(\"friend\");",
+              "    pm.expect(json.data).to.have.property(\"conversationId\");",
+              "});",
+              "if (json && json.code === 0 && json.data && json.data.conversationId !== undefined && json.data.conversationId !== null) {",
+              "    pm.collectionVariables.set(\"conversationId\", json.data.conversationId);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/friend-requests/{{friendRequestId}}/accept",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "friend-requests",
+            "{{friendRequestId}}",
+            "accept"
+          ]
+        },
+        "description": "接口已在当前后端实现。"
+      }
+    },
+    {
+      "name": "拒绝好友申请",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 状态码为 2xx\", function () {",
+              "    pm.expect(pm.response.code).to.be.within(200, 299);",
+              "});",
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应符合成功信封\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "    pm.expect(json.code).to.eql(0);",
+              "    pm.expect(json.message).to.be.a(\"string\");",
+              "});",
+              "// contract-shape: PUT /friend-requests/{friendRequestId}/reject",
+              "pm.test(\"响应 data 符合接口字段契约\", function () {",
+              "    pm.expect(json.data).to.be.an(\"object\");",
+              "    pm.expect(json.data).to.have.property(\"id\");",
+              "    pm.expect(json.data).to.have.property(\"message\");",
+              "    pm.expect(json.data).to.have.property(\"status\");",
+              "    pm.expect(json.data).to.have.property(\"user\");",
+              "    pm.expect(json.data).to.have.property(\"createdAt\");",
+              "    pm.expect(json.data).to.have.property(\"updatedAt\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/friend-requests/{{friendRequestId}}/reject",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "friend-requests",
+            "{{friendRequestId}}",
+            "reject"
+          ]
+        },
+        "description": "接口已在当前后端实现。"
+      }
+    },
+    {
+      "name": "好友列表",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 状态码为 2xx\", function () {",
+              "    pm.expect(pm.response.code).to.be.within(200, 299);",
+              "});",
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应符合成功信封\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "    pm.expect(json.code).to.eql(0);",
+              "    pm.expect(json.message).to.be.a(\"string\");",
+              "});",
+              "// contract-shape: GET /friends",
+              "pm.test(\"响应 data 符合接口字段契约\", function () {",
+              "    pm.expect(json.data).to.be.an(\"array\");",
+              "    json.data.forEach(function (item) {",
+              "        pm.expect(item).to.be.an(\"object\");",
+              "        pm.expect(item).to.have.property(\"id\");",
+              "        pm.expect(item).to.have.property(\"name\");",
+              "        pm.expect(item).to.have.property(\"role\");",
+              "        pm.expect(item).to.have.property(\"grade\");",
+              "        pm.expect(item).to.have.property(\"school\");",
+              "        pm.expect(item).to.have.property(\"avatarText\");",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/friends",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "friends"
+          ]
+        },
+        "description": "接口已在当前后端实现。"
+      }
+    },
+    {
+      "name": "删除好友",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 状态码为 2xx\", function () {",
+              "    pm.expect(pm.response.code).to.be.within(200, 299);",
+              "});",
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应符合成功信封\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "    pm.expect(json.code).to.eql(0);",
+              "    pm.expect(json.message).to.be.a(\"string\");",
+              "});",
+              "// contract-shape: DELETE /friends/{friendUserId}",
+              "pm.test(\"响应 data 符合接口字段契约\", function () {",
+              "    pm.expect(json.data).to.be.an(\"object\");",
+              "    pm.expect(json.data).to.have.property(\"removed\");",
+              "    pm.expect(json.data).to.have.property(\"friendUserId\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/friends/{{friendUserId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "friends",
+            "{{friendUserId}}"
+          ]
+        },
+        "description": "接口已在当前后端实现。"
+      }
+    },
+    {
+      "name": "会话列表",
       "event": [
         {
           "listen": "test",
@@ -272,11 +793,11 @@
             "conversations"
           ]
         },
-        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。"
+        "description": "接口已在当前后端实现。"
       }
     },
     {
-      "name": "获取会话消息【待实现】",
+      "name": "获取会话消息",
       "event": [
         {
           "listen": "test",
@@ -301,11 +822,17 @@
               "});",
               "// contract-shape: GET /chat/conversations/{conversationId}/messages",
               "pm.test(\"响应 data 符合接口字段契约\", function () {",
-              "    pm.expect(json.data).to.be.an(\"array\");",
-              "    json.data.forEach(function (item) {",
+              "    pm.expect(json.data).to.be.an(\"object\");",
+              "    pm.expect(json.data).to.have.property(\"items\");",
+              "    pm.expect(json.data).to.have.property(\"nextBeforeId\");",
+              "    pm.expect(json.data).to.have.property(\"hasMore\");",
+              "    pm.expect(json.data.items).to.be.an(\"array\");",
+              "    json.data.items.forEach(function (item) {",
               "        pm.expect(item).to.be.an(\"object\");",
               "        pm.expect(item).to.have.property(\"id\");",
+              "        pm.expect(item).to.have.property(\"conversationId\");",
               "        pm.expect(item).to.have.property(\"senderId\");",
+              "        pm.expect(item).to.have.property(\"clientMessageId\");",
               "        pm.expect(item).to.have.property(\"type\");",
               "        pm.expect(item).to.have.property(\"content\");",
               "        pm.expect(item).to.have.property(\"image\");",
@@ -352,11 +879,11 @@
             }
           ]
         },
-        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。"
+        "description": "接口已在当前后端实现。"
       }
     },
     {
-      "name": "发送消息【待实现】",
+      "name": "发送消息",
       "event": [
         {
           "listen": "test",
@@ -383,7 +910,9 @@
               "pm.test(\"响应 data 符合接口字段契约\", function () {",
               "    pm.expect(json.data).to.be.an(\"object\");",
               "    pm.expect(json.data).to.have.property(\"id\");",
+              "    pm.expect(json.data).to.have.property(\"conversationId\");",
               "    pm.expect(json.data).to.have.property(\"senderId\");",
+              "    pm.expect(json.data).to.have.property(\"clientMessageId\");",
               "    pm.expect(json.data).to.have.property(\"type\");",
               "    pm.expect(json.data).to.have.property(\"content\");",
               "    pm.expect(json.data).to.have.property(\"image\");",
@@ -425,10 +954,87 @@
             "messages"
           ]
         },
-        "description": "【待实现】当前后端可能返回 404；接口开发完成后可直接复测。",
+        "description": "接口已在当前后端实现。",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"type\": \"text\",\n  \"content\": \"好的！明天见\",\n  \"image\": null\n}",
+          "raw": "{\n  \"clientMessageId\": \"postman-message-001\",\n  \"type\": \"text\",\n  \"content\": \"好的！明天见\",\n  \"image\": null\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "标记会话已读",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 状态码为 2xx\", function () {",
+              "    pm.expect(pm.response.code).to.be.within(200, 299);",
+              "});",
+              "pm.test(\"响应 Content-Type 为 application/json\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "let json;",
+              "pm.test(\"响应体是可解析的 JSON\", function () {",
+              "    json = pm.response.json();",
+              "});",
+              "pm.test(\"响应符合成功信封\", function () {",
+              "    pm.expect(json).to.have.property(\"code\");",
+              "    pm.expect(json).to.have.property(\"message\");",
+              "    pm.expect(json.code).to.eql(0);",
+              "    pm.expect(json.message).to.be.a(\"string\");",
+              "});",
+              "// contract-shape: PUT /chat/conversations/{conversationId}/read",
+              "pm.test(\"响应 data 符合接口字段契约\", function () {",
+              "    pm.expect(json.data).to.be.an(\"object\");",
+              "    pm.expect(json.data).to.have.property(\"lastReadMessageId\");",
+              "    pm.expect(json.data).to.have.property(\"unreadCount\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/chat/conversations/{{conversationId}}/read",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "chat",
+            "conversations",
+            "{{conversationId}}",
+            "read"
+          ]
+        },
+        "description": "接口已在当前后端实现。",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"lastMessageId\": null\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -451,7 +1057,7 @@
     },
     {
       "key": "account",
-      "value": "demo",
+      "value": "13800000000",
       "type": "string"
     },
     {
@@ -460,12 +1066,22 @@
       "type": "string"
     },
     {
-      "key": "notificationId",
+      "key": "friendUserId",
+      "value": "2",
+      "type": "string"
+    },
+    {
+      "key": "friendRequestId",
       "value": "1",
       "type": "string"
     },
     {
       "key": "conversationId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "notificationId",
       "value": "1",
       "type": "string"
     }

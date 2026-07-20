@@ -52,6 +52,7 @@ public class AuthServiceImpl implements AuthService {
         user.setFollowers(0);
         user.setWorks(0);
         user.setAvatarText(user.getName().substring(0, 1));
+        user.setRole(StringUtils.hasText(request.getRole()) ? request.getRole() : "student");
         userMapper.insert(user);
         return authResponse(user);
     }
@@ -82,6 +83,7 @@ public class AuthServiceImpl implements AuthService {
         vo.setFollowers(user.getFollowers());
         vo.setWorks(user.getWorks());
         vo.setAvatarText(user.getAvatarText());
+        vo.setRole(user.getRole());
         return vo;
     }
 }
