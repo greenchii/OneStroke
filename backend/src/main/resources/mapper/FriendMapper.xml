@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.onestroke.onestroke.mapper.FriendMapper">
+    <resultMap id="friendRequestVoMap" type="com.onestroke.onestroke.vo.FriendRequestVo">
+        <id property="id" column="request_id"/>
+        <result property="message" column="request_message"/>
+        <result property="status" column="request_status"/>
+        <result property="createdAt" column="request_created_at"/>
+        <result property="updatedAt" column="request_updated_at"/>
+        <association property="user" javaType="com.onestroke.onestroke.vo.UserVo">
+            <id property="id" column="other_user_id"/>
+            <result property="name" column="other_user_name"/>
+            <result property="role" column="other_user_role"/>
+            <result property="grade" column="other_user_grade"/>
+            <result property="school" column="other_user_school"/>
+            <result property="avatarText" column="other_user_avatar_text"/>
+        </association>
+    </resultMap>
+
+    <select id="lockUsersForUpdate" resultType="long">
+        select id from users
+        where id in (#{firstUserId}, #{secondUserId})
+        order by id
+        for update
+    </select>
+
+    <select id="areFriends" resultType="boolean">
+        select count(*) > 0 from friendships
+        where user_id = #{userId} and friend_user_id = #{friendUserId}
+    </select>
+
+    <select id="findRequestById" resultType="FriendRequest">
+        select * from friend_requests where id = #{id}
+    </select>
+
+    <select id="findPendingBetween" resultType="FriendRequest">
+        select * from friend_requests
+        where status = 'pending'
+          and ((requester_id = #{userA} and recipient_id = #{userB})
+            or (requester_id = #{userB} and recipient_id = #{userA}))
+        order by id limit 1
+    </select>
+
+    <insert id="insertRequest" useGeneratedKeys="true" keyProperty="id">
+        insert into friend_requests (requester_id, recipient_id, message, status)
+        values (#{requesterId}, #{recipientId}, #{message}, #{status})
+    </insert>
+
+    <update id="transitionRequest">
+        update friend_requests set status = #{toStatus}, updated_at = current_timestamp
+        where id = #{id} and recipient_id = #{recipientId} and status = #{fromStatus}
+    </update>
+
+    <insert id="insertFriendship">
+        insert into friendships (user_id, friend_user_id)
+        select #{userId}, #{friendUserId}
+        where not exists (
+            select 1 from friendships where user_id = #{userId} and friend_user_id = #{friendUserId}
+        )
+    </insert>
+
+    <delete id="deleteFriendship">
+        delete from friendships
+        where (user_id = #{userId} and friend_user_id = #{friendUserId})
+           or (user_id = #{friendUserId} and friend_user_id = #{userId})
+    </delete>
+
+    <select id="listFriends" resultType="com.onestroke.onestroke.vo.FriendVo">
+        select u.id, u.name, u.role, u.grade, u.school, u.avatar_text
+        from friendships f
+        join users u on u.id = f.friend_user_id
+        where f.user_id = #{userId}
+        order by f.created_at desc, u.id
+    </select>
+
+    <select id="listRequests" resultMap="friendRequestVoMap">
+        select fr.id as request_id,
+               fr.message as request_message,
+               fr.status as request_status,
+               fr.created_at as request_created_at,
+               fr.updated_at as request_updated_at,
+               u.id as other_user_id,
+               u.name as other_user_name,
+               u.role as other_user_role,
+               u.grade as other_user_grade,
+               u.school as other_user_school,
+               u.avatar_text as other_user_avatar_text
+        from friend_requests fr
+        join users u on u.id =
+            <choose>
+                <when test="type == 'sent'">fr.recipient_id</when>
+                <otherwise>fr.requester_id</otherwise>
+            </choose>
+        where
+            <choose>
+                <when test="type == 'sent'">fr.requester_id = #{userId}</when>
+                <otherwise>fr.recipient_id = #{userId}</otherwise>
+            </choose>
+        <if test="status != null and status != ''">
+            and fr.status = #{status}
+        </if>
+        order by fr.created_at desc, fr.id desc
+        limit #{limit} offset #{offset}
+    </select>
+
+    <select id="countRequests" resultType="long">
+        select count(*) from friend_requests fr
+        where
+            <choose>
+                <when test="type == 'sent'">fr.requester_id = #{userId}</when>
+                <otherwise>fr.recipient_id = #{userId}</otherwise>
+            </choose>
+        <if test="status != null and status != ''">
+            and fr.status = #{status}
+        </if>
+    </select>
+</mapper>
