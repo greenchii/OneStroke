@@ -11,12 +11,17 @@ const mocks = vi.hoisted(() => ({
   searchUsers: vi.fn(),
   createFriendRequest: vi.fn(),
   listFriendRequests: vi.fn(),
+  listFriends: vi.fn(),
   acceptFriendRequest: vi.fn(),
   rejectFriendRequest: vi.fn(),
   connectRealtime: vi.fn(),
   disconnect: vi.fn(),
   routerPush: vi.fn(),
   realtimeOptions: undefined,
+  authState: {
+    token: 'jwt-token',
+    user: { id: 1, name: '王老师', role: 'teacher', school: '翰墨书院', avatarText: '王' },
+  },
 }))
 
 vi.mock('../../api/notification', () => ({
@@ -29,6 +34,7 @@ vi.mock('../../api/friend', () => ({
   searchUsers: mocks.searchUsers,
   createFriendRequest: mocks.createFriendRequest,
   listFriendRequests: mocks.listFriendRequests,
+  listFriends: mocks.listFriends,
   acceptFriendRequest: mocks.acceptFriendRequest,
   rejectFriendRequest: mocks.rejectFriendRequest,
 }))
@@ -38,10 +44,7 @@ vi.mock('../../services/realtime', () => ({
 }))
 
 vi.mock('../../stores/auth', () => ({
-  useAuthStore: () => ({
-    token: 'jwt-token',
-    user: { id: 1, name: '王老师', role: 'teacher', school: '翰墨书院', avatarText: '王' },
-  }),
+  useAuthStore: () => mocks.authState,
 }))
 
 vi.mock('vue-router', () => ({
@@ -90,6 +93,18 @@ const friendPage = {
   ],
 }
 
+const emptyRequestPage = { total: 0, page: 1, size: 10, items: [] }
+
+function deferred() {
+  let resolve
+  let reject
+  const promise = new Promise((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
+}
+
 function mountMessages() {
   return mount(MessagesView, {
     global: {
@@ -102,8 +117,12 @@ function mountMessages() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.authState.token = 'jwt-token'
   mocks.listNotifications.mockResolvedValue(notificationPage)
-  mocks.listFriendRequests.mockResolvedValue(friendPage)
+  mocks.listFriendRequests.mockImplementation((params) => Promise.resolve(
+    params.type === 'sent' ? emptyRequestPage : friendPage,
+  ))
+  mocks.listFriends.mockResolvedValue([])
   mocks.searchUsers.mockResolvedValue({
     total: 1,
     page: 1,
@@ -157,6 +176,31 @@ describe('MessagesView', () => {
     expect(mocks.routerPush).toHaveBeenCalledWith('/chat/42')
   })
 
+  it('keeps the accepted success card independent from remaining pending requests', async () => {
+    const secondRequest = {
+      ...friendPage.items[0],
+      id: 8,
+      user: { ...friendPage.items[0].user, id: 10, name: '林同学', avatarText: '林' },
+    }
+    const twoRequests = { ...friendPage, total: 2, items: [...friendPage.items, secondRequest] }
+    mocks.listFriendRequests.mockImplementation((params) => Promise.resolve(
+      params.type === 'sent' ? emptyRequestPage : twoRequests,
+    ))
+    const wrapper = mountMessages()
+    await flushPromises()
+    await wrapper.get('[data-test="category-friend"]').trigger('click')
+    await flushPromises()
+    mocks.listFriendRequests.mockImplementation((params) => Promise.resolve(
+      params.type === 'sent' ? emptyRequestPage : { ...friendPage, items: [secondRequest] },
+    ))
+
+    await wrapper.get('[data-test="friend-accept-7"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="friend-chat-7"]').text()).toContain('去聊天')
+    expect(wrapper.get('[data-test="friend-accept-8"]').text()).toContain('接受')
+  })
+
   it('rejects a pending friend request and refreshes the REST list', async () => {
     const wrapper = mountMessages()
     await flushPromises()
@@ -201,7 +245,44 @@ describe('MessagesView', () => {
     await wrapper.get('[data-test="friend-send-11"]').trigger('click')
     await flushPromises()
     expect(mocks.createFriendRequest).toHaveBeenCalledWith({ targetUserId: 11, message: '' })
+    expect(mocks.listFriendRequests).toHaveBeenCalledWith({
+      type: 'sent', status: 'pending', pageNum: 1, pageSize: 100,
+    })
     expect(wrapper.get('[data-test="friend-send-11"]').attributes('disabled')).toBeDefined()
+
+    await wrapper.get('[data-test="user-search-submit"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="friend-send-11"]').text()).toContain('已申请')
+  })
+
+  it('merges friends and sent pending requests into search relationship states', async () => {
+    mocks.listFriends.mockResolvedValue([{ id: 21, name: '旧友' }])
+    mocks.listFriendRequests.mockImplementation((params) => Promise.resolve(
+      params.type === 'sent'
+        ? { ...emptyRequestPage, total: 1, items: [{ id: 30, status: 'pending', user: { id: 22, name: '待回应' } }] }
+        : friendPage,
+    ))
+    mocks.searchUsers.mockResolvedValue({
+      total: 3,
+      page: 1,
+      size: 10,
+      items: [
+        { id: 21, name: '旧友', role: 'student', school: '一小' },
+        { id: 22, name: '待回应', role: 'student', school: '二小' },
+        { id: 23, name: '新同学', role: 'student', school: '三小' },
+      ],
+    })
+    const wrapper = mountMessages()
+    await flushPromises()
+    await wrapper.get('[data-test="user-search-submit"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="friend-send-21"]').text()).toContain('已是好友')
+    expect(wrapper.get('[data-test="friend-send-21"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-test="friend-send-22"]').text()).toContain('已申请')
+    expect(wrapper.get('[data-test="friend-send-22"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-test="friend-send-23"]').text()).toContain('加好友')
+    expect(wrapper.get('[data-test="friend-send-23"]').attributes('disabled')).toBeUndefined()
   })
 
   it('shows loading, empty, and error states', async () => {
@@ -232,6 +313,80 @@ describe('MessagesView', () => {
     await wrapper.get('[data-test="next-page"]').trigger('click')
     await flushPromises()
     expect(mocks.listNotifications).toHaveBeenCalledWith({ type: 'like', pageNum: 2, pageSize: 10 })
+  })
+
+  it('ignores stale notification responses and stale loading finalizers', async () => {
+    const oldRequest = deferred()
+    const freshRequest = deferred()
+    mocks.listNotifications
+      .mockReturnValueOnce(oldRequest.promise)
+      .mockReturnValueOnce(freshRequest.promise)
+    const wrapper = mountMessages()
+    await nextTick()
+
+    await wrapper.get('[data-test="category-like"]').trigger('click')
+    freshRequest.resolve({
+      ...notificationPage,
+      total: 1,
+      items: [{ ...notificationPage.items[0], id: 6, title: '最新点赞通知' }],
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain('最新点赞通知')
+
+    oldRequest.resolve({
+      ...notificationPage,
+      items: [{ ...notificationPage.items[0], id: 4, title: '过期全部通知' }],
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain('最新点赞通知')
+    expect(wrapper.text()).not.toContain('过期全部通知')
+    expect(wrapper.find('[data-test="loading-state"]').exists()).toBe(false)
+  })
+
+  it('ignores stale relationship responses after a realtime refresh', async () => {
+    const oldFriends = deferred()
+    const freshFriends = deferred()
+    mocks.listFriends.mockReturnValueOnce(oldFriends.promise).mockReturnValueOnce(freshFriends.promise)
+    mocks.searchUsers.mockResolvedValue({
+      total: 1, page: 1, size: 10, items: [{ id: 21, name: '实时好友', role: 'student' }],
+    })
+    const wrapper = mountMessages()
+    await nextTick()
+    mocks.realtimeOptions.onEvent({ type: 'FRIEND_REQUEST_ACCEPTED' })
+    freshFriends.resolve([{ id: 21, name: '实时好友' }])
+    await flushPromises()
+    oldFriends.resolve([])
+    await flushPromises()
+
+    await wrapper.get('[data-test="user-search-submit"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="friend-send-21"]').text()).toContain('已是好友')
+  })
+
+  it('does not connect realtime without a usable token', async () => {
+    mocks.authState.token = '   '
+    const wrapper = mountMessages()
+    await flushPromises()
+
+    expect(mocks.connectRealtime).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-test="realtime-status"]').text()).toContain('登录')
+  })
+
+  it('removes a rejected request locally even when the REST refresh fails', async () => {
+    const wrapper = mountMessages()
+    await flushPromises()
+    await wrapper.get('[data-test="category-friend"]').trigger('click')
+    await flushPromises()
+    mocks.listFriendRequests.mockImplementation((params) => (
+      params.type === 'sent' ? Promise.resolve(emptyRequestPage) : Promise.reject(new Error('刷新失败'))
+    ))
+
+    await wrapper.get('[data-test="friend-reject-7"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.rejectFriendRequest).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-test="friend-reject-7"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="friend-accept-7"]').exists()).toBe(false)
   })
 
   it('refreshes authoritative REST state for realtime events and disconnects on unmount', async () => {

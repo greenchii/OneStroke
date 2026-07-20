@@ -12,6 +12,7 @@ import {
   acceptFriendRequest,
   createFriendRequest,
   listFriendRequests,
+  listFriends,
   rejectFriendRequest,
   searchUsers,
 } from '../../api/friend'
@@ -29,15 +30,24 @@ const items = ref([])
 const categoryCounts = ref({ all: 0, like: 0, comment: 0, follow: 0, system: 0, friend: 0 })
 const unreadCount = ref(0)
 const friendRequests = ref([])
-const loading = ref(false)
+const notificationLoading = ref(false)
+const friendLoading = ref(false)
+const actionLoading = ref(false)
 const error = ref('')
 const searchKeyword = ref('')
 const searchResults = ref([])
 const searchLoading = ref(false)
 const sentRequestIds = reactive(new Set())
-const acceptedConversations = reactive(new Map())
+const serverPendingTargetIds = reactive(new Set())
+const friendIds = reactive(new Set())
+const processedRequestIds = reactive(new Set())
 const latestAccepted = ref(null)
 const processingIds = reactive(new Set())
+const realtimeStatus = ref('')
+const relationshipStatus = ref('')
+let notificationRequestSequence = 0
+let friendRequestSequence = 0
+let relationshipRequestSequence = 0
 let disconnectRealtime
 
 const categories = computed(() => [
@@ -51,6 +61,9 @@ const categories = computed(() => [
 
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 const displayedItems = computed(() => activeType.value === 'friend' ? friendRequests.value : items.value)
+const loading = computed(() => (
+  actionLoading.value || (activeType.value === 'friend' ? friendLoading.value : notificationLoading.value)
+))
 
 function roleLabel(role) {
   return role === 'teacher' ? '教师' : role === 'student' ? '学生' : '用户'
@@ -64,40 +77,79 @@ function formatTime(value) {
 }
 
 async function loadNotifications() {
-  loading.value = true
-  error.value = ''
+  const sequence = ++notificationRequestSequence
+  const snapshot = {
+    type: activeType.value === 'friend' ? 'all' : activeType.value,
+    pageNum: pageNum.value,
+  }
+  notificationLoading.value = true
+  if (activeType.value !== 'friend') error.value = ''
   try {
     const result = await listNotifications({
-      type: activeType.value === 'friend' ? 'all' : activeType.value,
-      pageNum: pageNum.value,
+      type: snapshot.type,
+      pageNum: snapshot.pageNum,
       pageSize: PAGE_SIZE,
     })
+    if (sequence !== notificationRequestSequence) return
     unreadCount.value = result.unreadCount
     categoryCounts.value = result.categoryCounts
-    if (activeType.value !== 'friend') {
+    if (activeType.value === snapshot.type && pageNum.value === snapshot.pageNum) {
       items.value = result.items
       total.value = result.total
     }
   } catch (requestError) {
-    error.value = requestError.message || '消息加载失败'
+    if (sequence === notificationRequestSequence && activeType.value !== 'friend') {
+      error.value = requestError.message || '消息加载失败'
+    }
   } finally {
-    loading.value = false
+    if (sequence === notificationRequestSequence) notificationLoading.value = false
   }
 }
 
 async function loadFriendRequests() {
-  loading.value = true
-  error.value = ''
+  const sequence = ++friendRequestSequence
+  const snapshot = { pageNum: pageNum.value }
+  friendLoading.value = true
+  if (activeType.value === 'friend') error.value = ''
   try {
     const result = await listFriendRequests({
-      type: 'received', status: 'pending', pageNum: pageNum.value, pageSize: PAGE_SIZE,
+      type: 'received', status: 'pending', pageNum: snapshot.pageNum, pageSize: PAGE_SIZE,
     })
-    friendRequests.value = result.items
-    if (activeType.value === 'friend') total.value = result.total
+    if (sequence !== friendRequestSequence) return
+    const pendingItems = result.items.filter((request) => (
+      request.status === 'pending' && !processedRequestIds.has(request.id)
+    ))
+    friendRequests.value = pendingItems
+    if (activeType.value === 'friend' && pageNum.value === snapshot.pageNum) {
+      total.value = Math.max(0, result.total - (result.items.length - pendingItems.length))
+    }
   } catch (requestError) {
-    error.value = requestError.message || '好友申请加载失败'
+    if (sequence === friendRequestSequence && activeType.value === 'friend') {
+      error.value = requestError.message || '好友申请加载失败'
+    }
   } finally {
-    loading.value = false
+    if (sequence === friendRequestSequence) friendLoading.value = false
+  }
+}
+
+async function loadRelationships() {
+  const sequence = ++relationshipRequestSequence
+  relationshipStatus.value = '正在同步好友关系...'
+  try {
+    const [friends, sentRequests] = await Promise.all([
+      listFriends(),
+      listFriendRequests({ type: 'sent', status: 'pending', pageNum: 1, pageSize: 100 }),
+    ])
+    if (sequence !== relationshipRequestSequence) return
+    friendIds.clear()
+    friends.forEach((friend) => friendIds.add(friend.id))
+    serverPendingTargetIds.clear()
+    sentRequests.items.forEach((request) => serverPendingTargetIds.add(request.user.id))
+    relationshipStatus.value = ''
+  } catch (requestError) {
+    if (sequence === relationshipRequestSequence) {
+      relationshipStatus.value = requestError.message || '好友关系同步失败'
+    }
   }
 }
 
@@ -132,14 +184,14 @@ async function markRead(id) {
 }
 
 async function markAllRead() {
-  loading.value = true
+  actionLoading.value = true
   try {
     await markAllNotificationsRead()
     await loadNotifications()
   } catch (requestError) {
     error.value = requestError.message || '标记全部已读失败'
   } finally {
-    loading.value = false
+    actionLoading.value = false
   }
 }
 
@@ -147,11 +199,14 @@ async function acceptRequest(requestId) {
   processingIds.add(requestId)
   try {
     const result = await acceptFriendRequest(requestId)
-    acceptedConversations.set(requestId, result.conversationId)
+    const acceptedRequest = friendRequests.value.find((request) => request.id === requestId)
+    processedRequestIds.add(requestId)
+    friendRequests.value = friendRequests.value.filter((request) => request.id !== requestId)
+    total.value = Math.max(0, total.value - 1)
     latestAccepted.value = {
       requestId,
       conversationId: result.conversationId,
-      name: friendRequests.value.find((request) => request.id === requestId)?.user?.name || '新好友',
+      name: acceptedRequest?.user?.name || '新好友',
     }
     ElMessage.success('已接受好友申请')
     await loadFriendRequests()
@@ -166,6 +221,9 @@ async function rejectRequest(requestId) {
   processingIds.add(requestId)
   try {
     await rejectFriendRequest(requestId)
+    processedRequestIds.add(requestId)
+    friendRequests.value = friendRequests.value.filter((request) => request.id !== requestId)
+    total.value = Math.max(0, total.value - 1)
     ElMessage.success('已拒绝好友申请')
     await loadFriendRequests()
   } catch (requestError) {
@@ -193,6 +251,7 @@ async function sendRequest(userId) {
     await createFriendRequest({ targetUserId: userId, message: '' })
     sentRequestIds.add(userId)
     ElMessage.success('好友申请已发送')
+    await loadRelationships()
   } catch (requestError) {
     ElMessage.error(requestError.message || '好友申请发送失败')
   } finally {
@@ -200,14 +259,43 @@ async function sendRequest(userId) {
   }
 }
 
+function relationshipLabel(userId) {
+  if (friendIds.has(userId)) return '已是好友'
+  if (sentRequestIds.has(userId) || serverPendingTargetIds.has(userId)) return '已申请'
+  return '加好友'
+}
+
+function hasRelationship(userId) {
+  return friendIds.has(userId) || sentRequestIds.has(userId) || serverPendingTargetIds.has(userId)
+}
+
 function handleRealtimeEvent(event) {
   if (['NOTIFICATION_CREATED', 'NOTIFICATION_READ'].includes(event.type)) loadNotifications()
-  if (event.type?.startsWith('FRIEND_REQUEST_')) loadFriendRequests()
+  if (event.type?.startsWith('FRIEND_REQUEST_')) {
+    loadFriendRequests()
+    loadRelationships()
+  }
 }
 
 onMounted(() => {
   loadNotifications()
-  disconnectRealtime = connectRealtime({ token: auth.token, onEvent: handleRealtimeEvent })
+  loadRelationships()
+  if (typeof auth.token !== 'string' || auth.token.trim() === '') {
+    realtimeStatus.value = '请登录后接收实时消息'
+    return
+  }
+  try {
+    realtimeStatus.value = '正在连接实时消息...'
+    disconnectRealtime = connectRealtime({
+      token: auth.token,
+      onEvent: handleRealtimeEvent,
+      onState: (state) => {
+        realtimeStatus.value = state === 'connected' ? '实时消息已连接' : '实时消息重连中...'
+      },
+    })
+  } catch (connectError) {
+    realtimeStatus.value = connectError.message || '实时消息暂不可用'
+  }
 })
 
 onUnmounted(() => disconnectRealtime?.())
@@ -219,6 +307,7 @@ onUnmounted(() => disconnectRealtime?.())
       <div>
         <h1>消息通知</h1>
         <span data-test="unread-count">{{ unreadCount }} 条未读</span>
+        <span data-test="realtime-status"> · {{ realtimeStatus }}</span>
       </div>
       <button
         data-test="mark-all-read"
@@ -259,7 +348,7 @@ onUnmounted(() => disconnectRealtime?.())
           {{ activeType === 'friend' ? '暂无好友申请' : '暂无消息' }}
         </div>
 
-        <article v-if="!loading && !error && activeType === 'friend' && latestAccepted" class="accepted-card">
+        <article v-if="activeType === 'friend' && latestAccepted" class="accepted-card">
           <div class="msg-icon avatar">✓</div>
           <div class="message-body">
             <strong>已和 {{ latestAccepted.name }} 成为好友</strong>
@@ -273,7 +362,7 @@ onUnmounted(() => disconnectRealtime?.())
           >去聊天</button>
         </article>
 
-        <template v-else-if="activeType === 'friend'">
+        <template v-if="!loading && !error && activeType === 'friend'">
           <article v-for="request in friendRequests" :key="request.id" class="friend-card">
             <div class="msg-icon avatar">{{ request.user.avatarText || request.user.name?.slice(0, 1) }}</div>
             <div class="message-body">
@@ -283,26 +372,24 @@ onUnmounted(() => disconnectRealtime?.())
               <small>{{ formatTime(request.createdAt) }}</small>
             </div>
             <div class="friend-actions">
-              <template v-if="!acceptedConversations.has(request.id)">
-                <button
-                  :data-test="`friend-accept-${request.id}`"
-                  type="button"
-                  class="primary-action"
-                  :disabled="processingIds.has(request.id)"
-                  @click="acceptRequest(request.id)"
-                >接受</button>
-                <button
-                  :data-test="`friend-reject-${request.id}`"
-                  type="button"
-                  :disabled="processingIds.has(request.id)"
-                  @click="rejectRequest(request.id)"
-                >拒绝</button>
-              </template>
+              <button
+                :data-test="`friend-accept-${request.id}`"
+                type="button"
+                class="primary-action"
+                :disabled="request.status !== 'pending' || processingIds.has(request.id) || processedRequestIds.has(request.id)"
+                @click="acceptRequest(request.id)"
+              >接受</button>
+              <button
+                :data-test="`friend-reject-${request.id}`"
+                type="button"
+                :disabled="request.status !== 'pending' || processingIds.has(request.id) || processedRequestIds.has(request.id)"
+                @click="rejectRequest(request.id)"
+              >拒绝</button>
             </div>
           </article>
         </template>
 
-        <template v-else>
+        <template v-if="!loading && !error && activeType !== 'friend'">
           <article v-for="item in items" :key="item.id" :class="{ active: !item.read }">
             <div class="msg-icon">{{ item.actorAvatarText || '知' }}</div>
             <div class="message-body">
@@ -338,6 +425,7 @@ onUnmounted(() => disconnectRealtime?.())
 
         <section class="search-card">
           <h3>寻找同好</h3>
+          <p v-if="relationshipStatus" class="relationship-status" data-test="relationship-status">{{ relationshipStatus }}</p>
           <form @submit.prevent="findUsers">
             <input v-model="searchKeyword" data-test="user-search-input" placeholder="搜索姓名" />
             <button data-test="user-search-submit" type="button" :disabled="searchLoading" @click="findUsers">
@@ -353,9 +441,9 @@ onUnmounted(() => disconnectRealtime?.())
             <button
               :data-test="`friend-send-${user.id}`"
               type="button"
-              :disabled="sentRequestIds.has(user.id) || processingIds.has(user.id)"
+              :disabled="hasRelationship(user.id) || processingIds.has(user.id)"
               @click="sendRequest(user.id)"
-            >{{ sentRequestIds.has(user.id) ? '已申请' : '加好友' }}</button>
+            >{{ relationshipLabel(user.id) }}</button>
           </div>
         </section>
       </aside>
