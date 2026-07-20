@@ -7,7 +7,7 @@ import com.onestroke.onestroke.vo.AssignmentVo;
 import java.util.List;
 
 public interface AssignmentService {
-    List<AssignmentVo> listAssignments(Long userId);
+    List<AssignmentVo> listAssignments(Long userId, String status);
 
     AssignmentDetailVo getAssignment(Long userId, Long assignmentId);
 

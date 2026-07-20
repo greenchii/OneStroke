@@ -29,9 +29,10 @@ public class AssignmentServiceImpl implements AssignmentService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<AssignmentVo> listAssignments(Long userId) {
+    public List<AssignmentVo> listAssignments(Long userId, String status) {
         return assignmentMapper.findAll().stream()
                 .map(assignment -> toListVo(assignment, assignmentMapper.findSubmission(assignment.getId(), userId)))
+                .filter(assignment -> !StringUtils.hasText(status) || status.equals(assignment.getStatus()))
                 .toList();
     }
 
