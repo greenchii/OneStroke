@@ -11,6 +11,7 @@ from typing import Iterator
 
 ROOT = Path(__file__).resolve().parents[2]
 COLLECTION_DIR = ROOT / "docs" / "backend" / "postman"
+ENVIRONMENT_PATH = COLLECTION_DIR / "OneStroke-Local.postman_environment.json"
 CONTROLLER_DIR = (
     ROOT
     / "backend"
@@ -34,14 +35,14 @@ EXPECTED_COLLECTIONS = {
     "练字记录接口.postman_collection.json": 4,
     "作品接口.postman_collection.json": 3,
     "交流社区接口.postman_collection.json": 5,
-    "消息与聊天接口.postman_collection.json": 6,
+    "消息与聊天接口.postman_collection.json": 14,
     "作业与批改接口.postman_collection.json": 4,
     "周边商城接口.postman_collection.json": 7,
     "文件上传接口.postman_collection.json": 1,
 }
-EXPECTED_REQUEST_COUNT = 42
-EXPECTED_CONTROLLER_COUNT = 18
-EXPECTED_PENDING_COUNT = 24
+EXPECTED_REQUEST_COUNT = 50
+EXPECTED_CONTROLLER_COUNT = 32
+EXPECTED_PENDING_COUNT = 18
 PUBLIC_PATHS = {"/auth/login", "/auth/register"}
 REQUIRED_MAPPINGS = {
     ("POST", "/auth/login"),
@@ -52,6 +53,14 @@ REQUIRED_MAPPINGS = {
     ("PUT", "/practice/records/{id}"),
     ("DELETE", "/works/{id}"),
     ("POST", "/files"),
+    ("GET", "/users/search"),
+    ("POST", "/friend-requests"),
+    ("GET", "/friend-requests"),
+    ("PUT", "/friend-requests/{id}/accept"),
+    ("PUT", "/friend-requests/{id}/reject"),
+    ("GET", "/friends"),
+    ("DELETE", "/friends/{friendUserId}"),
+    ("PUT", "/chat/conversations/{id}/read"),
 }
 
 PATH_VARIABLES = {
@@ -61,6 +70,8 @@ PATH_VARIABLES = {
     "workId": "id",
     "postId": "id",
     "conversationId": "id",
+    "friendRequestId": "id",
+    "friendUserId": "friendUserId",
     "assignmentId": "id",
     "submissionId": "submissionId",
     "productId": "productId",
@@ -129,12 +140,20 @@ EXPECTED_REQUESTS: dict[str, list[dict]] = {
         request_spec("热门话题【待实现】", "GET", "/community/topics/hot"),
     ],
     "消息与聊天接口.postman_collection.json": [
-        request_spec("通知列表【待实现】", "GET", "/notifications", query={"type": "all", "pageNum": "1", "pageSize": "10"}),
-        request_spec("标记单条通知已读【待实现】", "PUT", "/notifications/{notificationId}/read"),
-        request_spec("全部通知已读【待实现】", "PUT", "/notifications/read-all"),
-        request_spec("会话列表【待实现】", "GET", "/chat/conversations"),
-        request_spec("获取会话消息【待实现】", "GET", "/chat/conversations/{conversationId}/messages", query={"beforeId": "", "pageSize": "20"}),
-        request_spec("发送消息【待实现】", "POST", "/chat/conversations/{conversationId}/messages", body={"type": "text", "content": "好的！明天见", "image": None}),
+        request_spec("通知列表", "GET", "/notifications", query={"type": "all", "page": "1", "size": "20"}),
+        request_spec("标记单条通知已读", "PUT", "/notifications/{notificationId}/read"),
+        request_spec("全部通知已读", "PUT", "/notifications/read-all"),
+        request_spec("搜索用户", "GET", "/users/search", query={"keyword": "老师", "role": "teacher", "page": "1", "size": "20"}),
+        request_spec("发送好友申请", "POST", "/friend-requests", body={"targetUserId": "{{friendUserId}}", "message": "你好，可以加个好友吗？"}),
+        request_spec("好友申请列表", "GET", "/friend-requests", query={"type": "received", "status": "pending", "page": "1", "size": "20"}),
+        request_spec("接受好友申请", "PUT", "/friend-requests/{friendRequestId}/accept"),
+        request_spec("拒绝好友申请", "PUT", "/friend-requests/{friendRequestId}/reject"),
+        request_spec("好友列表", "GET", "/friends"),
+        request_spec("删除好友", "DELETE", "/friends/{friendUserId}"),
+        request_spec("会话列表", "GET", "/chat/conversations"),
+        request_spec("获取会话消息", "GET", "/chat/conversations/{conversationId}/messages", query={"beforeId": "", "pageSize": "20"}),
+        request_spec("发送消息", "POST", "/chat/conversations/{conversationId}/messages", body={"clientMessageId": "postman-message-001", "type": "text", "content": "好的！明天见", "image": None}),
+        request_spec("标记会话已读", "PUT", "/chat/conversations/{conversationId}/read", body={"lastMessageId": None}),
     ],
     "作业与批改接口.postman_collection.json": [
         request_spec("作业列表【待实现】", "GET", "/assignments", query={"status": "pending"}),
@@ -162,7 +181,7 @@ EXPECTED_RESOURCE_VARIABLES = {
     "练字记录接口.postman_collection.json": {"practiceRecordId": "1"},
     "作品接口.postman_collection.json": {"workId": "1"},
     "交流社区接口.postman_collection.json": {"postId": "1"},
-    "消息与聊天接口.postman_collection.json": {"notificationId": "1", "conversationId": "1"},
+    "消息与聊天接口.postman_collection.json": {"friendUserId": "2", "friendRequestId": "1", "conversationId": "1", "notificationId": "1"},
     "作业与批改接口.postman_collection.json": {"assignmentId": "1", "submissionId": "21"},
     "周边商城接口.postman_collection.json": {"productId": "1"},
     "文件上传接口.postman_collection.json": {},
@@ -194,11 +213,19 @@ EXPECTED_RESPONSE_SHAPES = {
     ("GET", "/community/posts/{postId}/comments"): ("object", ("items",), ()),
     ("GET", "/community/topics/hot"): ("array", (), ("id", "name", "heat")),
     ("GET", "/notifications"): ("object", ("unreadCount", "categoryCounts", "total", "items"), ()),
-    ("PUT", "/notifications/{notificationId}/read"): ("object", ("read",), ()),
+    ("PUT", "/notifications/{notificationId}/read"): ("object", ("updated",), ()),
     ("PUT", "/notifications/read-all"): ("object", ("updated",), ()),
+    ("GET", "/users/search"): ("object", ("total", "page", "size", "items"), ()),
+    ("POST", "/friend-requests"): ("object", ("id", "message", "status", "user", "createdAt", "updatedAt"), ()),
+    ("GET", "/friend-requests"): ("object", ("total", "page", "size", "items"), ()),
+    ("PUT", "/friend-requests/{friendRequestId}/accept"): ("object", ("status", "friend", "conversationId"), ()),
+    ("PUT", "/friend-requests/{friendRequestId}/reject"): ("object", ("id", "message", "status", "user", "createdAt", "updatedAt"), ()),
+    ("GET", "/friends"): ("array", (), ("id", "name", "role", "grade", "school", "avatarText")),
+    ("DELETE", "/friends/{friendUserId}"): ("object", ("removed", "friendUserId"), ()),
     ("GET", "/chat/conversations"): ("array", (), ("id", "peerUser", "lastMessage", "lastMessageAt", "unreadCount")),
-    ("GET", "/chat/conversations/{conversationId}/messages"): ("array", (), ("id", "senderId", "type", "content", "image", "sentAt", "mine")),
-    ("POST", "/chat/conversations/{conversationId}/messages"): ("object", ("id", "senderId", "type", "content", "image", "sentAt", "mine"), ()),
+    ("GET", "/chat/conversations/{conversationId}/messages"): ("object", ("items", "nextBeforeId", "hasMore"), ()),
+    ("POST", "/chat/conversations/{conversationId}/messages"): ("object", ("id", "conversationId", "senderId", "clientMessageId", "type", "content", "image", "sentAt", "mine"), ()),
+    ("PUT", "/chat/conversations/{conversationId}/read"): ("object", ("lastReadMessageId", "unreadCount"), ()),
     ("GET", "/assignments"): ("array", (), ("id", "title", "requirements", "deadline", "status", "sampleImage", "sampleAuthor", "sampleTip")),
     ("GET", "/assignments/{assignmentId}"): ("object", ("id", "title", "requirements", "deadline", "status", "submissions"), ()),
     ("POST", "/assignments/{assignmentId}/submissions"): ("object", ("submissionId", "assignmentId", "submittedAt", "status"), ()),
@@ -221,7 +248,16 @@ EXPECTED_NESTED_LIST_SHAPES = {
         "items": (("id", "author", "avatar", "content", "createdAt"), {})
     },
     ("GET", "/notifications"): {
-        "items": (("id", "type", "title", "createdAt", "read", "targetType", "targetId"), {})
+        "items": (("id", "actorUserId", "actorName", "actorAvatarText", "type", "title", "read", "targetType", "targetId", "createdAt"), {})
+    },
+    ("GET", "/users/search"): {
+        "items": (("id", "name", "grade", "school", "avatarText", "role"), {})
+    },
+    ("GET", "/friend-requests"): {
+        "items": (("id", "message", "status", "user", "createdAt", "updatedAt"), {"user": ("id", "name", "role", "avatarText")})
+    },
+    ("GET", "/chat/conversations/{conversationId}/messages"): {
+        "items": (("id", "conversationId", "senderId", "clientMessageId", "type", "content", "image", "sentAt", "mine"), {})
     },
     ("GET", "/shop/cart"): {
         "items": (("productId", "quantity", "product"), {"product": ("id", "name", "price", "image")})
@@ -311,6 +347,16 @@ def assert_sets_token(item: dict) -> None:
             return
     raise AssertionError(
         f"request {item.get('name')!r} must set collection variable 'token' in tests"
+    )
+
+
+def assert_sets_environment_token(item: dict) -> None:
+    source = test_source(item)
+    assert "pm.environment && pm.environment.name" in source, (
+        f"request {item.get('name')!r} must guard environment token persistence"
+    )
+    assert re.search(r"pm\.environment\.set\(\s*['\"]token['\"]", source), (
+        f"request {item.get('name')!r} must set environment variable 'token' in tests"
     )
 
 
@@ -464,18 +510,18 @@ def controller_mappings() -> set[tuple[str, str]]:
     for path in controller_paths:
         source = path.read_text(encoding="utf-8")
         prefix_match = re.search(r'@RequestMapping\("([^\"]*)"\)', source)
-        assert prefix_match, f"controller {path.name} has no class request mapping"
-        prefix = prefix_match.group(1)
-        if prefix == "/api":
-            prefix = ""
-        elif prefix.startswith("/api/"):
-            prefix = prefix[4:]
+        prefix = prefix_match.group(1) if prefix_match else ""
 
         for match in re.finditer(
             r'@(Get|Post|Put|Delete|Patch)Mapping(?:\("([^\"]*)"\))?', source
         ):
             suffix = match.group(2) or ""
-            mappings.add((match.group(1).upper(), normalize_path(prefix + suffix)))
+            full_path = prefix + suffix
+            if full_path == "/api":
+                full_path = ""
+            elif full_path.startswith("/api/"):
+                full_path = full_path[4:]
+            mappings.add((match.group(1).upper(), normalize_path(full_path)))
 
     assert len(mappings) == EXPECTED_CONTROLLER_COUNT, (
         f"expected {EXPECTED_CONTROLLER_COUNT} controller mappings, found {len(mappings)}"
@@ -505,6 +551,19 @@ def validate() -> None:
     assert set(EXPECTED_NESTED_LIST_SHAPES) <= manifest_shape_keys, (
         "nested response-shape manifest contains unknown requests"
     )
+
+    assert ENVIRONMENT_PATH.is_file(), (
+        f"missing Postman environment: {ENVIRONMENT_PATH.relative_to(ROOT)}"
+    )
+    environment = json.loads(ENVIRONMENT_PATH.read_text(encoding="utf-8"))
+    assert environment == {
+        "name": "OneStroke Local",
+        "values": [
+            {"key": "baseUrl", "value": BASE_URL, "enabled": True},
+            {"key": "token", "value": "", "enabled": True},
+        ],
+        "_postman_variable_scope": "environment",
+    }, "OneStroke Local environment contract mismatch"
 
     expected_filenames = set(EXPECTED_COLLECTIONS)
     discovered_filenames = {
@@ -602,6 +661,7 @@ def validate() -> None:
     for public_path in PUBLIC_PATHS:
         assert public_path in public_items, f"missing public request: {public_path}"
         assert_sets_token(public_items[public_path])
+        assert_sets_environment_token(public_items[public_path])
 
     print(
         f"Validated {len(EXPECTED_COLLECTIONS)} collections, "

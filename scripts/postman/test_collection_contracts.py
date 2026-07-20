@@ -19,6 +19,66 @@ def script_source(item: dict) -> str:
 
 
 class StrengthenedContractTests(unittest.TestCase):
+    def test_messaging_collection_and_shared_environment_contract(self) -> None:
+        collection = generator.notification_chat_collection()
+        items = collection["item"]
+        self.assertEqual(len(items), 14)
+        self.assertEqual(
+            [item["name"] for item in items],
+            [
+                "通知列表",
+                "标记单条通知已读",
+                "全部通知已读",
+                "搜索用户",
+                "发送好友申请",
+                "好友申请列表",
+                "接受好友申请",
+                "拒绝好友申请",
+                "好友列表",
+                "删除好友",
+                "会话列表",
+                "获取会话消息",
+                "发送消息",
+                "标记会话已读",
+            ],
+        )
+        self.assertFalse(any("【待实现】" in item["name"] for item in items))
+
+        variables = {
+            entry["key"]: entry["value"] for entry in collection["variable"]
+        }
+        self.assertEqual(variables["friendUserId"], "2")
+        self.assertEqual(variables["friendRequestId"], "1")
+        self.assertEqual(variables["conversationId"], "1")
+        self.assertEqual(variables["notificationId"], "1")
+
+        search = items[3]
+        query = {
+            entry["key"]: entry["value"]
+            for entry in search["request"]["url"]["query"]
+        }
+        self.assertIn("role", query)
+
+        accept_source = script_source(items[6])
+        self.assertIn(
+            'pm.collectionVariables.set("conversationId", json.data.conversationId)',
+            accept_source,
+        )
+        send_body = json.loads(items[12]["request"]["body"]["raw"])
+        self.assertEqual(send_body["clientMessageId"], "postman-message-001")
+
+        environment = generator.local_environment()
+        self.assertEqual(environment["name"], "OneStroke Local")
+        self.assertEqual(environment["values"][0]["key"], "baseUrl")
+        self.assertEqual(environment["values"][1]["key"], "token")
+        self.assertEqual(environment["_postman_variable_scope"], "environment")
+
+    def test_auth_saves_token_to_environment_and_collection(self) -> None:
+        for item in generator.user_collection()["item"][:2]:
+            source = script_source(item)
+            self.assertIn('pm.environment.set("token", json.data.token)', source)
+            self.assertIn('pm.collectionVariables.set("token", json.data.token)', source)
+
     def test_community_posts_enforces_nested_item_fields(self) -> None:
         item = generator.community_collection()["item"][0]
         source = script_source(item)

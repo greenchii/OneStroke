@@ -45,11 +45,19 @@ RESPONSE_SHAPES: dict[tuple[str, str], tuple[str, tuple[str, ...], tuple[str, ..
     ("GET", "/community/posts/{postId}/comments"): ("object", ("items",), ()),
     ("GET", "/community/topics/hot"): ("array", (), ("id", "name", "heat")),
     ("GET", "/notifications"): ("object", ("unreadCount", "categoryCounts", "total", "items"), ()),
-    ("PUT", "/notifications/{notificationId}/read"): ("object", ("read",), ()),
+    ("PUT", "/notifications/{notificationId}/read"): ("object", ("updated",), ()),
     ("PUT", "/notifications/read-all"): ("object", ("updated",), ()),
+    ("GET", "/users/search"): ("object", ("total", "page", "size", "items"), ()),
+    ("POST", "/friend-requests"): ("object", ("id", "message", "status", "user", "createdAt", "updatedAt"), ()),
+    ("GET", "/friend-requests"): ("object", ("total", "page", "size", "items"), ()),
+    ("PUT", "/friend-requests/{friendRequestId}/accept"): ("object", ("status", "friend", "conversationId"), ()),
+    ("PUT", "/friend-requests/{friendRequestId}/reject"): ("object", ("id", "message", "status", "user", "createdAt", "updatedAt"), ()),
+    ("GET", "/friends"): ("array", (), ("id", "name", "role", "grade", "school", "avatarText")),
+    ("DELETE", "/friends/{friendUserId}"): ("object", ("removed", "friendUserId"), ()),
     ("GET", "/chat/conversations"): ("array", (), ("id", "peerUser", "lastMessage", "lastMessageAt", "unreadCount")),
-    ("GET", "/chat/conversations/{conversationId}/messages"): ("array", (), ("id", "senderId", "type", "content", "image", "sentAt", "mine")),
-    ("POST", "/chat/conversations/{conversationId}/messages"): ("object", ("id", "senderId", "type", "content", "image", "sentAt", "mine"), ()),
+    ("GET", "/chat/conversations/{conversationId}/messages"): ("object", ("items", "nextBeforeId", "hasMore"), ()),
+    ("POST", "/chat/conversations/{conversationId}/messages"): ("object", ("id", "conversationId", "senderId", "clientMessageId", "type", "content", "image", "sentAt", "mine"), ()),
+    ("PUT", "/chat/conversations/{conversationId}/read"): ("object", ("lastReadMessageId", "unreadCount"), ()),
     ("GET", "/assignments"): ("array", (), ("id", "title", "requirements", "deadline", "status", "sampleImage", "sampleAuthor", "sampleTip")),
     ("GET", "/assignments/{assignmentId}"): ("object", ("id", "title", "requirements", "deadline", "status", "submissions"), ()),
     ("POST", "/assignments/{assignmentId}/submissions"): ("object", ("submissionId", "assignmentId", "submittedAt", "status"), ()),
@@ -75,7 +83,16 @@ NESTED_LIST_SHAPES: dict[
         "items": (("id", "author", "avatar", "content", "createdAt"), {})
     },
     ("GET", "/notifications"): {
-        "items": (("id", "type", "title", "createdAt", "read", "targetType", "targetId"), {})
+        "items": (("id", "actorUserId", "actorName", "actorAvatarText", "type", "title", "read", "targetType", "targetId", "createdAt"), {})
+    },
+    ("GET", "/users/search"): {
+        "items": (("id", "name", "grade", "school", "avatarText", "role"), {})
+    },
+    ("GET", "/friend-requests"): {
+        "items": (("id", "message", "status", "user", "createdAt", "updatedAt"), {"user": ("id", "name", "role", "avatarText")})
+    },
+    ("GET", "/chat/conversations/{conversationId}/messages"): {
+        "items": (("id", "conversationId", "senderId", "clientMessageId", "type", "content", "image", "sentAt", "mine"), {})
     },
     ("GET", "/shop/cart"): {
         "items": (("productId", "quantity", "product"), {"product": ("id", "name", "price", "image")})
@@ -174,7 +191,22 @@ def _test_script(
             script.extend(
                 [
                     "if (json && json.code === 0 && json.data && json.data.token) {",
+                    "    if (pm.environment && pm.environment.name) {",
+                    '        pm.environment.set("token", json.data.token);',
+                    "    }",
                     f'    pm.collectionVariables.set("{variable}", {expression});',
+                    "}",
+                ]
+            )
+        elif variable == "conversationId" and expression == "json.data.conversationId":
+            script.extend(
+                [
+                    (
+                        "if (json && json.code === 0 && json.data "
+                        "&& json.data.conversationId !== undefined "
+                        "&& json.data.conversationId !== null) {"
+                    ),
+                    '    pm.collectionVariables.set("conversationId", json.data.conversationId);',
                     "}",
                 ]
             )
@@ -309,6 +341,29 @@ def write_collection(name: str, collection: dict[str, Any]) -> Path:
     path = OUTPUT_DIR / f"{name}.postman_collection.json"
     path.write_text(
         json.dumps(collection, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def local_environment() -> dict[str, Any]:
+    """Build the shared local Postman environment used across collections."""
+    return {
+        "name": "OneStroke Local",
+        "values": [
+            {"key": "baseUrl", "value": BASE_URL, "enabled": True},
+            {"key": "token", "value": "", "enabled": True},
+        ],
+        "_postman_variable_scope": "environment",
+    }
+
+
+def write_environment(environment: dict[str, Any]) -> Path:
+    """Write the shared environment without treating it as a collection."""
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    path = OUTPUT_DIR / "OneStroke-Local.postman_environment.json"
+    path.write_text(
+        json.dumps(environment, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     return path
@@ -617,49 +672,112 @@ def community_collection() -> dict[str, Any]:
 def notification_chat_collection() -> dict[str, Any]:
     requests = [
         build_request(
-            "通知列表【待实现】",
+            "通知列表",
             "GET",
             "/notifications",
-            False,
-            query={"type": "all", "pageNum": "1", "pageSize": "10"},
+            True,
+            query={"type": "all", "page": "1", "size": "20"},
         ),
         build_request(
-            "标记单条通知已读【待实现】",
+            "标记单条通知已读",
             "PUT",
             "/notifications/{notificationId}/read",
-            False,
+            True,
         ),
         build_request(
-            "全部通知已读【待实现】",
+            "全部通知已读",
             "PUT",
             "/notifications/read-all",
-            False,
+            True,
         ),
         build_request(
-            "会话列表【待实现】",
+            "搜索用户",
+            "GET",
+            "/users/search",
+            True,
+            query={"keyword": "老师", "role": "teacher", "page": "1", "size": "20"},
+        ),
+        build_request(
+            "发送好友申请",
+            "POST",
+            "/friend-requests",
+            True,
+            body={"targetUserId": "{{friendUserId}}", "message": "你好，可以加个好友吗？"},
+        ),
+        build_request(
+            "好友申请列表",
+            "GET",
+            "/friend-requests",
+            True,
+            query={"type": "received", "status": "pending", "page": "1", "size": "20"},
+        ),
+        build_request(
+            "接受好友申请",
+            "PUT",
+            "/friend-requests/{friendRequestId}/accept",
+            True,
+            save={"conversationId": "json.data.conversationId"},
+        ),
+        build_request(
+            "拒绝好友申请",
+            "PUT",
+            "/friend-requests/{friendRequestId}/reject",
+            True,
+        ),
+        build_request(
+            "好友列表",
+            "GET",
+            "/friends",
+            True,
+        ),
+        build_request(
+            "删除好友",
+            "DELETE",
+            "/friends/{friendUserId}",
+            True,
+        ),
+        build_request(
+            "会话列表",
             "GET",
             "/chat/conversations",
-            False,
+            True,
         ),
         build_request(
-            "获取会话消息【待实现】",
+            "获取会话消息",
             "GET",
             "/chat/conversations/{conversationId}/messages",
-            False,
+            True,
             query={"beforeId": "", "pageSize": "20"},
         ),
         build_request(
-            "发送消息【待实现】",
+            "发送消息",
             "POST",
             "/chat/conversations/{conversationId}/messages",
-            False,
-            body={"type": "text", "content": "好的！明天见", "image": None},
+            True,
+            body={
+                "clientMessageId": "postman-message-001",
+                "type": "text",
+                "content": "好的！明天见",
+                "image": None,
+            },
+        ),
+        build_request(
+            "标记会话已读",
+            "PUT",
+            "/chat/conversations/{conversationId}/read",
+            True,
+            body={"lastMessageId": None},
         ),
     ]
     return build_collection(
         "消息与聊天接口",
         requests,
-        variables={"notificationId": "1", "conversationId": "1"},
+        variables={
+            "friendUserId": "2",
+            "friendRequestId": "1",
+            "conversationId": "1",
+            "notificationId": "1",
+        },
     )
 
 
@@ -778,6 +896,9 @@ def main() -> int:
     selected = [args.only] if args.only else list(COLLECTION_BUILDERS)
     for name in selected:
         path = write_collection(name, COLLECTION_BUILDERS[name]())
+        print(path.relative_to(ROOT))
+    if not args.only:
+        path = write_environment(local_environment())
         print(path.relative_to(ROOT))
     return 0
 

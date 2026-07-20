@@ -89,6 +89,23 @@ mvn -Dtest=OssLiveSmokeTest test
 
 未设置任一 OSS 环境变量时，该测试会被 JUnit 自动跳过。
 
+## Postman 与消息联调
+
+1. 导入 `docs/backend/postman/` 下的 10 个 `*.postman_collection.json`。
+2. 另行导入 `OneStroke-Local.postman_environment.json`，并在右上角先选择 **OneStroke Local** 环境。
+3. 运行“用户相关接口”中的登录；成功脚本会同时把 JWT 写入当前 Environment 和该 Collection。其他 Collection 通过 Environment 的 `token` 共享认证状态。
+
+初始化数据库后可使用以下两套本地账号，密码均为 `123456`：
+
+| 角色 | 账号 | 用户 |
+| --- | --- | --- |
+| student | `13800000000` | 小明同学 |
+| teacher | `teacher01` | 王老师 |
+
+消息与聊天 Collection 覆盖 14 个 REST 请求。图片消息需要先通过 `POST /api/files` 上传图片，再把返回的 URL 放入消息的 `image` 字段。
+
+本地 STOMP 连接端点是 `ws://localhost:8080/ws`。在 STOMP `CONNECT` 帧中携带 `Authorization: Bearer <token>`，然后按需订阅 `/user/queue/chat`、`/user/queue/notifications`、`/user/queue/friends`。Postman Collection 只验证 REST，不原生验证这些 STOMP 推送；实时事件请使用支持 STOMP 的客户端或前端页面测试。
+
 ## 测试
 
 ```powershell
@@ -100,7 +117,7 @@ cd F:\OneStroke-main\Onestroke_web\backend
 mvn test
 ```
 
-社区、聊天、消息和作业等尚未实现后端接口的页面暂时继续使用本地 Mock。
+社区和作业等尚未实现后端接口的页面暂时继续使用本地 Mock；消息、好友和聊天 REST 已由后端实现。
 
 ## 项目文档
 
