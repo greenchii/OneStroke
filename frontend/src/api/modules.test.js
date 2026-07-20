@@ -204,8 +204,8 @@ describe('chat and file API routes', () => {
     expect(capturedConfig).toMatchObject({ method: 'put', url: '/chat/conversations/3/read' })
     expect(requestBody()).toEqual({})
 
-    await markConversationRead(3, { lastReadMessageId: 99 })
-    expect(requestBody()).toEqual({ lastReadMessageId: 99 })
+    await markConversationRead(3, { lastMessageId: 99 })
+    expect(requestBody()).toEqual({ lastMessageId: 99 })
   })
 
   it('uploads a chat image as FormData without a manual content type', async () => {
