@@ -132,7 +132,7 @@ public class ChatServiceImpl implements ChatService {
         } catch (DuplicateKeyException exception) {
             ChatMessage winner = clientMessageId == null
                     ? null
-                    : chatMapper.findMessageByClientId(userId, clientMessageId);
+                    : chatMapper.findMessageByClientIdForUpdate(userId, clientMessageId);
             if (winner != null) {
                 return toVo(winner, userId);
             }

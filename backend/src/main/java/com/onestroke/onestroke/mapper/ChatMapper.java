@@ -19,6 +19,8 @@ public interface ChatMapper {
                                    @Param("beforeId") Long beforeId, @Param("limit") int limit);
     ChatMessage findMessageByClientId(@Param("senderId") Long senderId,
                                       @Param("clientMessageId") String clientMessageId);
+    ChatMessage findMessageByClientIdForUpdate(@Param("senderId") Long senderId,
+                                               @Param("clientMessageId") String clientMessageId);
     void insertMessage(ChatMessage message);
     void touchConversation(@Param("conversationId") Long conversationId);
     Long findLatestMessageId(@Param("conversationId") Long conversationId);

@@ -90,6 +90,12 @@
         where sender_id = #{senderId} and client_message_id = #{clientMessageId}
     </select>
 
+    <select id="findMessageByClientIdForUpdate" resultType="ChatMessage">
+        select * from chat_messages
+        where sender_id = #{senderId} and client_message_id = #{clientMessageId}
+        for update
+    </select>
+
     <insert id="insertMessage" useGeneratedKeys="true" keyProperty="id">
         insert into chat_messages (conversation_id, sender_id, client_message_id, type, content, image, sent_at)
         values (#{conversationId}, #{senderId}, #{clientMessageId}, #{type}, #{content}, #{image}, #{sentAt})

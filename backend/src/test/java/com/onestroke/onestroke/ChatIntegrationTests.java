@@ -206,7 +206,11 @@ class ChatIntegrationTests {
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.CONFLICT))
                 .hasMessage("Message idempotency conflict")
                 .hasMessageNotContaining("insert into");
-        verify(chatMapper, times(2)).findMessageByClientId(1L, "missing-winner");
+        assertThat(org.mockito.Mockito.mockingDetails(chatMapper).getInvocations().stream()
+                .map(invocation -> invocation.getMethod().getName())
+                .filter(methodName -> methodName.startsWith("findMessageByClientId"))
+                .toList())
+                .containsExactly("findMessageByClientId", "findMessageByClientIdForUpdate");
         verify(chatMapper, never()).touchConversation(any());
         verifyNoInteractions(publisher);
     }
