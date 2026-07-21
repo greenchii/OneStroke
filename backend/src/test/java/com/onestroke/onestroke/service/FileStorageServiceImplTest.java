@@ -2,7 +2,7 @@ package com.onestroke.onestroke.service;
 
 import com.onestroke.onestroke.common.BusinessException;
 import com.onestroke.onestroke.common.ErrorCode;
-import com.onestroke.onestroke.config.OssProperties;
+import com.onestroke.onestroke.config.StorageProperties;
 import com.onestroke.onestroke.service.impl.FileStorageServiceImpl;
 import com.onestroke.onestroke.storage.ObjectStorageGateway;
 import com.onestroke.onestroke.vo.FileUploadVo;
@@ -40,8 +40,8 @@ class FileStorageServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        OssProperties properties = new OssProperties();
-        properties.setPublicBaseUrl("https://2026summer.oss-cn-shanghai.aliyuncs.com///");
+        StorageProperties properties = new StorageProperties();
+        properties.setPublicBaseUrl("/uploads///");
         Clock clock = Clock.fixed(Instant.parse("2026-07-16T00:00:00Z"), ZoneId.of("Asia/Shanghai"));
         service = new FileStorageServiceImpl(gateway, properties, clock);
     }
@@ -55,7 +55,7 @@ class FileStorageServiceImplTest {
         assertEquals("avatar.png", result.name());
         assertEquals(3L, result.size());
         assertEquals("image/png", result.contentType());
-        assertTrue(result.url().startsWith("https://2026summer.oss-cn-shanghai.aliyuncs.com/avatar/2026/07/16/"));
+        assertTrue(result.url().startsWith("/uploads/avatar/2026/07/16/"));
         verify(gateway).put(matches("avatar/2026/07/16/[0-9a-f-]{36}\\.png"), any(InputStream.class));
     }
 

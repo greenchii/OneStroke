@@ -57,8 +57,7 @@ class FileUploadIntegrationTests {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data.url").value(startsWith(
-                        "https://2026summer.oss-cn-shanghai.aliyuncs.com/avatar/")))
+                .andExpect(jsonPath("$.data.url").value(startsWith("/uploads/avatar/")))
                 .andExpect(jsonPath("$.data.name").value("avatar.png"));
     }
 

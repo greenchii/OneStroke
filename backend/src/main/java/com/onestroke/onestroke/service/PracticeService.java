@@ -12,4 +12,6 @@ public interface PracticeService {
     PracticeRecordVo createRecord(Long userId, PracticeRecordRequest request);
 
     PracticeRecordVo updateRecord(Long userId, Long id, PracticeRecordRequest request);
+
+    void deleteRecord(Long userId, Long id);
 }

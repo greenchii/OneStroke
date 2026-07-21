@@ -1,8 +1,8 @@
 <script setup>
 import { onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Upload, Grid, Picture } from '@element-plus/icons-vue'
-import { listWorks, uploadWork } from '../../api/work'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Delete, Upload, Grid, Picture } from '@element-plus/icons-vue'
+import { deleteWork, listWorks, uploadWork } from '../../api/work'
 import ContentState from '../../components/ContentState.vue'
 
 const works = ref([])
@@ -10,6 +10,7 @@ const loading = ref(true)
 const error = ref('')
 const dialogVisible = ref(false)
 const title = ref('')
+const deletingId = ref(null)
 
 async function loadWorks() {
   loading.value = true
@@ -39,6 +40,26 @@ async function saveWork() {
     ElMessage.success('作品已保存')
   } catch (error) {
     ElMessage.error(error.message)
+  }
+}
+
+async function removeWork(work) {
+  try {
+    await ElMessageBox.confirm(
+      '删除后无法恢复，确认删除这幅作品吗？',
+      '删除作品',
+      { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' },
+    )
+    deletingId.value = work.id
+    await deleteWork(work.id)
+    works.value = works.value.filter((item) => item.id !== work.id)
+    ElMessage.success('删除成功')
+  } catch (action) {
+    if (action !== 'cancel' && action !== 'close') {
+      ElMessage.error(action?.message || '删除失败')
+    }
+  } finally {
+    deletingId.value = null
   }
 }
 
@@ -79,6 +100,11 @@ onMounted(loadWorks)
     </div>
     <section v-else class="works-grid">
       <article v-for="work in works" :key="work.id" class="work-card">
+        <el-tooltip content="删除作品" placement="left">
+          <button class="work-delete" :disabled="deletingId === work.id" aria-label="删除作品" @click="removeWork(work)">
+            <el-icon><Delete /></el-icon>
+          </button>
+        </el-tooltip>
         <img :src="work.image" :alt="work.title" />
         <div>
           <strong>{{ work.title }}</strong>
@@ -146,10 +172,33 @@ onMounted(loadWorks)
 }
 
 .work-card {
+  position: relative;
   overflow: hidden;
   border-radius: 14px;
   background: #fff;
   box-shadow: var(--shadow);
+}
+
+.work-delete {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: #d94a64;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 12px rgba(31, 28, 43, 0.12);
+  cursor: pointer;
+}
+
+.work-delete:hover {
+  color: #fff;
+  background: #d94a64;
 }
 
 .work-card img {

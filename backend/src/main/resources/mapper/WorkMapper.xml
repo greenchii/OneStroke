@@ -6,9 +6,9 @@
         values (#{userId}, #{title}, #{likes}, #{image}, false)
     </insert>
 
-    <update id="softDelete">
-        update works set deleted = true, updated_at = current_timestamp where id = #{id} and user_id = #{userId}
-    </update>
+    <delete id="deleteByIdAndUserId">
+        delete from works where id = #{id} and user_id = #{userId}
+    </delete>
 
     <select id="findByUserId" resultType="Work">
         select * from works where user_id = #{userId} and deleted = false order by id asc

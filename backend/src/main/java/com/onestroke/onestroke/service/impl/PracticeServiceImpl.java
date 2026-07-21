@@ -51,6 +51,14 @@ public class PracticeServiceImpl implements PracticeService {
         return toVo(record);
     }
 
+    @Override
+    @Transactional
+    public void deleteRecord(Long userId, Long id) {
+        if (practiceRecordMapper.deleteByIdAndUserId(id, userId) == 0) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "Practice record not found");
+        }
+    }
+
     private PracticeRecord fromRequest(Long userId, Long id, PracticeRecordRequest request) {
         PracticeRecord record = new PracticeRecord();
         record.setId(id);

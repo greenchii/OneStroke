@@ -5,8 +5,10 @@ import { checkin, getCheckinStats, getTodayCheckin } from './checkin'
 import { getCourseDetail, listCourses, listLessons } from './course'
 import {
   createPracticeRecord,
+  deletePracticeRecord,
   getPracticeTips,
   listPracticeRecords,
+  uploadPracticeImage,
   updatePracticeRecord,
 } from './practice'
 import { getOverview, getRecentRecords } from './statistics'
@@ -83,8 +85,25 @@ describe('practice API routes', () => {
     expect(capturedConfig).toMatchObject({ method: 'put', url: '/practice/records/9' })
     expect(requestBody()).toEqual({ title: '更新练习' })
 
+    await deletePracticeRecord(9)
+    expect(capturedConfig).toMatchObject({ method: 'delete', url: '/practice/records/9' })
+
     await getPracticeTips()
     expect(capturedConfig).toMatchObject({ method: 'get', url: '/practice/tips' })
+  })
+
+  it('uploads a practice canvas image as multipart form data', async () => {
+    const image = new File(['practice-image'], 'practice.png', { type: 'image/png' })
+
+    await uploadPracticeImage(image)
+
+    expect(capturedConfig).toMatchObject({
+      method: 'post',
+      url: '/files',
+      params: { scene: 'practice' },
+    })
+    expect(capturedConfig.data).toBeInstanceOf(FormData)
+    expect(capturedConfig.data.get('file')).toBe(image)
   })
 })
 

@@ -7,7 +7,9 @@ import com.onestroke.onestroke.service.PracticeService;
 import com.onestroke.onestroke.vo.PracticeRecordVo;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,6 +38,12 @@ public class PracticeController {
     @PutMapping("/records/{id}")
     public ApiResponse<PracticeRecordVo> updateRecord(@PathVariable Long id, @Valid @RequestBody PracticeRecordRequest request) {
         return ApiResponse.ok(practiceService.updateRecord(SecurityUtils.currentUserId(), id, request));
+    }
+
+    @DeleteMapping("/records/{id}")
+    public ApiResponse<Map<String, Object>> deleteRecord(@PathVariable Long id) {
+        practiceService.deleteRecord(SecurityUtils.currentUserId(), id);
+        return ApiResponse.ok(Map.of("success", true, "id", id));
     }
 
     @GetMapping("/tips")

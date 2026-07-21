@@ -9,5 +9,5 @@ public interface WorkMapper {
 
     int insert(Work work);
 
-    int softDelete(@Param("id") Long id, @Param("userId") Long userId);
+    int deleteByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
 }

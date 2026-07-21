@@ -1,8 +1,9 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { EditPen } from '@element-plus/icons-vue'
-import { listPracticeRecords } from '../../api/practice'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Delete, EditPen } from '@element-plus/icons-vue'
+import { deletePracticeRecord, listPracticeRecords } from '../../api/practice'
 import ContentState from '../../components/ContentState.vue'
 
 const router = useRouter()
@@ -10,6 +11,7 @@ const notebookPages = ref([])
 const selected = ref({ title: '', date: '', image: '', course: '', summary: '', teacherComment: '' })
 const loading = ref(true)
 const error = ref('')
+const deletingId = ref(null)
 
 async function loadPages() {
   loading.value = true
@@ -21,6 +23,30 @@ async function loadPages() {
     error.value = requestError.message
   } finally {
     loading.value = false
+  }
+}
+
+async function removePage(page) {
+  try {
+    await ElMessageBox.confirm(
+      '删除后无法恢复，确认删除这条练字笔记吗？',
+      '删除练字笔记',
+      { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' },
+    )
+    deletingId.value = page.id
+    await deletePracticeRecord(page.id)
+    const index = notebookPages.value.findIndex((item) => item.id === page.id)
+    notebookPages.value.splice(index, 1)
+    if (selected.value.id === page.id) {
+      selected.value = notebookPages.value[Math.min(index, notebookPages.value.length - 1)] || {}
+    }
+    ElMessage.success('删除成功')
+  } catch (action) {
+    if (action !== 'cancel' && action !== 'close') {
+      ElMessage.error(action?.message || '删除失败')
+    }
+  } finally {
+    deletingId.value = null
   }
 }
 
@@ -59,10 +85,17 @@ onMounted(loadPages)
     <div v-else class="notebook-layout">
       <aside class="page-list">
         <h3>我的页面</h3>
-        <button v-for="page in notebookPages" :key="page.id" :class="{ active: selected.id === page.id }" @click="selected = page">
-          <strong>{{ page.title }} {{ page.date }}</strong>
-          <span>上午 · {{ page.course }}</span>
-        </button>
+        <div v-for="page in notebookPages" :key="page.id" class="page-list-item" :class="{ active: selected.id === page.id }">
+          <button class="page-select" @click="selected = page">
+            <strong>{{ page.title }} {{ page.date }}</strong>
+            <span>上午 · {{ page.course }}</span>
+          </button>
+          <el-tooltip content="删除练字笔记" placement="right">
+            <button class="delete-icon" :disabled="deletingId === page.id" aria-label="删除练字笔记" @click="removePage(page)">
+              <el-icon><Delete /></el-icon>
+            </button>
+          </el-tooltip>
+        </div>
       </aside>
       <section class="work-preview">
         <div class="preview-title">{{ selected.title }} {{ selected.date }}</div>
@@ -131,27 +164,62 @@ onMounted(loadPages)
   overflow-y: auto;
 }
 
+.page-list,
+.work-preview,
+.note-detail {
+  border-bottom: 1px solid var(--line);
+}
+
 .page-list h3 {
   margin: 0 0 10px;
 }
 
-.page-list button {
+.page-list-item {
+  position: relative;
   width: 100%;
   min-height: 58px;
   margin-bottom: 10px;
-  padding: 12px;
   border: 0;
   border-radius: 12px;
+  background: #f3f2f5;
+  overflow: hidden;
+}
+
+.page-select {
+  width: 100%;
+  min-height: 58px;
+  padding: 12px 38px 12px 12px;
+  border: 0;
   display: grid;
   text-align: left;
   color: var(--text);
-  background: #f3f2f5;
+  background: transparent;
   cursor: pointer;
 }
 
-.page-list button.active {
+.page-list-item.active {
   border: 2px solid var(--primary);
   background: var(--primary-soft);
+}
+
+.delete-icon {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+}
+
+.delete-icon:hover {
+  color: #d94a64;
+  background: #fff0f3;
 }
 
 .page-list span {
@@ -162,7 +230,10 @@ onMounted(loadPages)
 .work-preview {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, var(--primary), #7d62ee);
+  background:
+    linear-gradient(to right, transparent calc(50% - 8px), #f0edf8 calc(50% - 8px), #f0edf8 calc(50% + 8px), transparent calc(50% + 8px)),
+    linear-gradient(to bottom, transparent calc(50% - 8px), #f0edf8 calc(50% - 8px), #f0edf8 calc(50% + 8px), transparent calc(50% + 8px)),
+    #fff;
 }
 
 .preview-title {
@@ -170,7 +241,7 @@ onMounted(loadPages)
   top: 18px;
   left: 20px;
   z-index: 1;
-  color: #fff;
+  color: var(--text);
   font-weight: 800;
 }
 

@@ -1,0 +1,87 @@
+package com.onestroke.onestroke;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class DeleteRecordsIntegrationTests {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Test
+    void physicallyDeletesPracticeRecordOwnedByCurrentUser() throws Exception {
+        String token = registerAndGetToken();
+        long id = createAndGetId("/api/practice/records", token, """
+                {"title":"永字练习","image":"/uploads/practice/test.png"}
+                """);
+
+        mockMvc.perform(delete("/api/practice/records/{id}", id)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        assertEquals(0, countById("practice_records", id));
+    }
+
+    @Test
+    void physicallyDeletesWorkOwnedByCurrentUser() throws Exception {
+        String token = registerAndGetToken();
+        long id = createAndGetId("/api/works", token, """
+                {"title":"测试作品","image":"/uploads/work/test.png"}
+                """);
+
+        mockMvc.perform(delete("/api/works/{id}", id)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        assertEquals(0, countById("works", id));
+    }
+
+    private String registerAndGetToken() throws Exception {
+        String account = "delete-" + UUID.randomUUID();
+        MvcResult result = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"account":"%s","password":"123456","name":"删除测试"}
+                                """.formatted(account)))
+                .andExpect(status().isOk())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).at("/data/token").asText();
+    }
+
+    private long createAndGetId(String path, String token, String body) throws Exception {
+        MvcResult result = mockMvc.perform(post(path)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).at("/data/id").asLong();
+    }
+
+    private int countById(String table, long id) {
+        return jdbcTemplate.queryForObject("select count(*) from " + table + " where id = ?", Integer.class, id);
+    }
+}

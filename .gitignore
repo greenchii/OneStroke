@@ -1,5 +1,6 @@
 # Maven build output
 backend/target/
+backend/uploads/
 
 # Frontend dependencies and build output
 frontend/node_modules/

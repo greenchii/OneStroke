@@ -25,4 +25,8 @@
     <select id="findByIdAndUserId" resultType="PracticeRecord">
         select * from practice_records where id = #{id} and user_id = #{userId}
     </select>
+
+    <delete id="deleteByIdAndUserId">
+        delete from practice_records where id = #{id} and user_id = #{userId}
+    </delete>
 </mapper>

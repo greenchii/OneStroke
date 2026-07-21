@@ -2,13 +2,20 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { EditPen, Delete, RefreshLeft, Grid, View, Brush } from '@element-plus/icons-vue'
+import { ArrowLeft, Check, EditPen, Delete, RefreshLeft, Grid, View } from '@element-plus/icons-vue'
 import { listCourses, listLessons } from '../../api/course'
-import { getPracticeTips } from '../../api/practice'
+import {
+  createPracticeRecord,
+  getPracticeTips,
+  updatePracticeRecord,
+  uploadPracticeImage,
+} from '../../api/practice'
+import { savePracticeSession } from './practiceSave'
 
 const route = useRoute()
 const lessons = ref([])
 const practiceTips = ref([])
+const colors = ['#241f36', '#ee3f4d', '#18bfa5', '#8f63f4']
 const lesson = computed(() => lessons.value.find((item) => item.id === Number(route.params.lessonId)) || lessons.value[0] || {
   id: Number(route.params.lessonId), title: '练习加载中', glyph: '永', courseId: 1,
 })
@@ -20,6 +27,8 @@ const color = ref('#241f36')
 const showGrid = ref(true)
 const showReference = ref(false)
 const referenceOpacity = ref(30)
+const saving = ref(false)
+const savedRecordId = ref(null)
 
 function getPoint(event) {
   const rect = canvasRef.value.getBoundingClientRect()
@@ -52,6 +61,48 @@ function clearCanvas() {
   ctx.value.clearRect(0, 0, canvasRef.value.width, canvasRef.value.height)
 }
 
+function canvasToPngFile() {
+  return new Promise((resolve, reject) => {
+    canvasRef.value.toBlob((blob) => {
+      if (!blob) {
+        reject(new Error('练字图片生成失败'))
+        return
+      }
+      resolve(new File([blob], `practice-${lesson.value.id}.png`, { type: 'image/png' }))
+    }, 'image/png')
+  })
+}
+
+async function savePractice() {
+  if (saving.value) return
+  saving.value = true
+  try {
+    const imageFile = await canvasToPngFile()
+    const uploaded = await uploadPracticeImage(imageFile)
+    const feedback = `“${lesson.value.glyph}”字整体结构较稳，建议横画保持平稳，竖钩收笔更果断。`
+    const payload = {
+      title: `${lesson.value.glyph}字练习`,
+      date: new Date().toLocaleDateString('zh-CN'),
+      course: lesson.value.title,
+      image: uploaded.url,
+      summary: `完成“${lesson.value.glyph}”字临摹练习。`,
+      teacherComment: feedback,
+    }
+    const record = await savePracticeSession({
+      recordId: savedRecordId.value,
+      payload,
+      create: createPracticeRecord,
+      update: updatePracticeRecord,
+    })
+    savedRecordId.value = record.id
+    ElMessage.success('保存成功')
+  } catch (error) {
+    ElMessage.error(error.message)
+  } finally {
+    saving.value = false
+  }
+}
+
 onMounted(async () => {
   const canvas = canvasRef.value
   const rect = canvas.getBoundingClientRect()
@@ -72,7 +123,15 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="practice-page">
+  <div class="practice-screen">
+    <div class="page-toolbar">
+      <router-link class="page-back" to="/notebook">
+        <el-icon><ArrowLeft /></el-icon>
+        <span>返回</span>
+      </router-link>
+    </div>
+
+    <div class="practice-page">
     <aside class="reference-panel">
       <h2>字帖参考</h2>
       <p class="muted">颜真卿楷书 · 第5课</p>
@@ -89,6 +148,9 @@ onMounted(async () => {
       <header class="practice-header">
         <h1>书写区域</h1>
         <div class="header-actions">
+          <button class="save-button" :disabled="saving" @click="savePractice">
+            <el-icon><Check /></el-icon>{{ saving ? '保存中...' : '保存练字' }}
+          </button>
           <button class="ghost-button" @click="showGrid = !showGrid"><el-icon><Grid /></el-icon>显示格线</button>
           <button class="ghost-button" @click="showReference = !showReference"><el-icon><View /></el-icon>叠加参考</button>
           <button class="ghost-button green" @click="clearCanvas"><el-icon><RefreshLeft /></el-icon>清除重写</button>
@@ -102,7 +164,16 @@ onMounted(async () => {
         <span>粗细</span>
         <el-slider v-model="penSize" :min="2" :max="12" style="width: 160px" />
         <span>颜色</span>
-        <button v-for="item in ['#241f36', '#ee3f4d', '#18bfa5', '#8f63f4']" :key="item" class="color-dot" :style="{ background: item }" @click="color = item"></button>
+        <button
+          v-for="item in colors"
+          :key="item"
+          class="color-dot"
+          :class="{ selected: color === item }"
+          :style="{ background: item }"
+          :aria-label="`选择颜色 ${item}`"
+          :aria-pressed="color === item"
+          @click="color = item"
+        ></button>
         <span>参考透明度</span>
         <el-slider v-model="referenceOpacity" :min="10" :max="80" style="width: 120px" />
       </div>
@@ -121,10 +192,48 @@ onMounted(async () => {
         <p>您的“{{ lesson.glyph }}”字写得不错！建议注意：横画保持平稳，竖钩收笔更果断。</p>
       </div>
     </section>
+    </div>
   </div>
 </template>
 
 <style scoped>
+.practice-screen {
+  min-width: 0;
+}
+
+.page-toolbar {
+  height: 42px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+}
+
+.page-back {
+  height: 38px;
+  padding: 0 16px 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #ded5fa;
+  border-radius: 12px;
+  color: var(--primary);
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(124, 92, 230, 0.1);
+  font-size: 17px;
+  font-weight: 700;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+
+.page-back:hover {
+  border-color: var(--primary);
+  background: var(--primary-faint);
+  transform: translateX(-2px);
+}
+
+.page-back .el-icon {
+  font-size: 18px;
+}
+
 .practice-page {
   display: grid;
   grid-template-columns: 280px 1fr;
@@ -195,6 +304,24 @@ onMounted(async () => {
   gap: 10px;
 }
 
+.save-button {
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  background: var(--primary);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.save-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 .ghost-button {
   display: inline-flex;
   align-items: center;
@@ -236,6 +363,17 @@ onMounted(async () => {
   border: 2px solid #fff;
   border-radius: 50%;
   box-shadow: 0 0 0 1px var(--line);
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.color-dot:hover {
+  transform: scale(1.12);
+}
+
+.color-dot.selected {
+  transform: scale(1.28);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--primary);
 }
 
 .canvas-wrap {

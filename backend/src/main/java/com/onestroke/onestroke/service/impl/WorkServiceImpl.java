@@ -37,7 +37,7 @@ public class WorkServiceImpl implements WorkService {
     @Override
     @Transactional
     public void deleteWork(Long userId, Long id) {
-        workMapper.softDelete(id, userId);
+        workMapper.deleteByIdAndUserId(id, userId);
     }
 
     private WorkVo toVo(Work work) {

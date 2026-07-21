@@ -2,7 +2,7 @@ package com.onestroke.onestroke.service.impl;
 
 import com.onestroke.onestroke.common.BusinessException;
 import com.onestroke.onestroke.common.ErrorCode;
-import com.onestroke.onestroke.config.OssProperties;
+import com.onestroke.onestroke.config.StorageProperties;
 import com.onestroke.onestroke.service.FileStorageService;
 import com.onestroke.onestroke.storage.ObjectStorageGateway;
 import com.onestroke.onestroke.vo.FileUploadVo;
@@ -29,7 +29,7 @@ public class FileStorageServiceImpl implements FileStorageService {
             "png", "image/png", "webp", "image/webp");
 
     private final ObjectStorageGateway gateway;
-    private final OssProperties properties;
+    private final StorageProperties properties;
     private final Clock clock;
 
     @Override

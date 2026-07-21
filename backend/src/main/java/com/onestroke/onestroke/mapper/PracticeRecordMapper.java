@@ -12,4 +12,6 @@ public interface PracticeRecordMapper {
     int insert(PracticeRecord record);
 
     int update(PracticeRecord record);
+
+    int deleteByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
 }

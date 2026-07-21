@@ -20,10 +20,6 @@ app:
   jwt:
     secret: onestroke-test-secret-key-change-me-please-32bytes
     expiration-minutes: 60
-  oss:
-    access-key-id: test-access-key-id
-    access-key-secret: test-access-key-secret
-    region: cn-shanghai
-    endpoint: oss-cn-shanghai.aliyuncs.com
-    bucket: 2026summer
-    public-base-url: https://2026summer.oss-cn-shanghai.aliyuncs.com/
+  storage:
+    location: target/test-uploads
+    public-base-url: /uploads
