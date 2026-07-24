@@ -15,6 +15,26 @@ describe('unwrapResponse', () => {
   })
 })
 
+describe('request error metadata', () => {
+  it('preserves response metadata for retryable AI errors', () => {
+    const error = toRequestError({
+      response: {
+        status: 429,
+        data: {
+          code: 429,
+          message: 'Too many requests',
+          data: { retry_after_ms: 2500 },
+        },
+      },
+    })
+
+    expect(error.message).toBe('Too many requests')
+    expect(error.status).toBe(429)
+    expect(error.code).toBe(429)
+    expect(error.retryAfterMs).toBe(2500)
+  })
+})
+
 describe('toRequestError', () => {
   it('prefers the backend message', () => {
     const error = toRequestError({

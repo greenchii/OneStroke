@@ -69,6 +69,12 @@ public class PracticeServiceImpl implements PracticeService {
         record.setImage(request.getImage());
         record.setSummary(request.getSummary());
         record.setTeacherComment(request.getTeacherComment());
+        record.setTargetChar(request.getTargetChar());
+        record.setTargetStyleId(request.getTargetStyleId());
+        record.setReferenceId(request.getReferenceId());
+        record.setCanvasWidth(request.getCanvasWidth());
+        record.setCanvasHeight(request.getCanvasHeight());
+        record.setStrokesJson(request.getStrokesJson());
         return record;
     }
 
@@ -81,6 +87,12 @@ public class PracticeServiceImpl implements PracticeService {
         vo.setImage(record.getImage());
         vo.setSummary(record.getSummary());
         vo.setTeacherComment(record.getTeacherComment());
+        vo.setTargetChar(record.getTargetChar());
+        vo.setTargetStyleId(record.getTargetStyleId());
+        vo.setReferenceId(record.getReferenceId());
+        vo.setCanvasWidth(record.getCanvasWidth());
+        vo.setCanvasHeight(record.getCanvasHeight());
+        vo.setStrokesJson(record.getStrokesJson());
         return vo;
     }
 }

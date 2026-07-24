@@ -25,3 +25,24 @@ export function uploadPracticeImage(file) {
   formData.append('file', file)
   return http.post('/files', formData, { params: { scene: 'practice' } })
 }
+
+export function createPracticeEvaluation(payload) {
+  const formData = new FormData()
+  formData.append('image', payload.image)
+  formData.append('practice_id', String(payload.practiceId))
+  formData.append('target_char', payload.targetChar)
+  formData.append('target_style_id', payload.targetStyleId)
+  if (payload.referenceId) {
+    formData.append('reference_id', payload.referenceId)
+  }
+  formData.append('canvas_width', String(payload.canvasWidth))
+  formData.append('canvas_height', String(payload.canvasHeight))
+  if (payload.strokesJson) {
+    formData.append('strokes_json', payload.strokesJson)
+  }
+  return http.post('/v1/practice-evaluations', formData)
+}
+
+export function getPracticeEvaluation(taskId) {
+  return http.get(`/v1/practice-evaluations/${taskId}`)
+}

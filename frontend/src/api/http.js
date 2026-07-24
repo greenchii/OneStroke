@@ -13,11 +13,16 @@ export function toRequestError(error) {
     return error
   }
 
-  const message = error.response?.data?.message
+  const responseData = error.response?.data
+  const message = responseData?.message
     || (error.request ? '无法连接后端服务，请确认 Spring Boot 已启动' : error.message)
     || '请求失败'
 
-  return new Error(message)
+  const requestError = new Error(message)
+  requestError.status = error.response?.status
+  requestError.code = responseData?.code
+  requestError.retryAfterMs = responseData?.data?.retry_after_ms
+  return requestError
 }
 
 const http = axios.create({

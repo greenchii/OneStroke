@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.onestroke.onestroke.mapper.PracticeEvaluationMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        insert into practice_evaluations (
+            task_id, user_id, practice_id, status, target_char, target_style_id, reference_id,
+            canvas_width, canvas_height, image_url, strokes_json, schema_version, model_version,
+            capabilities_json, result_json, error_code, error_message, latency_ms
+        )
+        values (
+            #{taskId}, #{userId}, #{practiceId}, #{status}, #{targetChar}, #{targetStyleId}, #{referenceId},
+            #{canvasWidth}, #{canvasHeight}, #{imageUrl}, #{strokesJson}, #{schemaVersion}, #{modelVersion},
+            #{capabilitiesJson}, #{resultJson}, #{errorCode}, #{errorMessage}, #{latencyMs}
+        )
+    </insert>
+
+    <select id="findByTaskIdAndUserId" resultType="PracticeEvaluation">
+        select * from practice_evaluations
+        where task_id = #{taskId} and user_id = #{userId}
+    </select>
+</mapper>

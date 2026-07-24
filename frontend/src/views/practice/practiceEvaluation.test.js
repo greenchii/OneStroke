@@ -1,0 +1,213 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DEFAULT_TARGET_STYLE_ID,
+  buildPracticeEvaluationPayload,
+  buildPracticeEvaluationPresentation,
+  buildPracticeRecordContext,
+  buildPracticeEvaluationAnnotationMarkers,
+  buildStrokePoint,
+  canRetryPracticeEvaluation,
+  getPracticeEvaluationErrorAction,
+  isPracticeEvaluationPending,
+  normalizePracticeEvaluation,
+  serializeStrokeGroups,
+} from './practiceEvaluation'
+
+describe('practice evaluation state helpers', () => {
+  it('builds the required AI analysis payload from the current practice page state', () => {
+    const image = new File(['practice-image'], 'practice.png', { type: 'image/png' })
+    const payload = buildPracticeEvaluationPayload({
+      image,
+      recordId: 18,
+      lesson: { id: 7, glyph: '永' },
+      canvas: { width: 1536, height: 968 },
+    })
+
+    expect(payload).toEqual({
+      image,
+      practiceId: 18,
+      targetChar: '永',
+      targetStyleId: DEFAULT_TARGET_STYLE_ID,
+      referenceId: 'lesson_7',
+      canvasWidth: 1536,
+      canvasHeight: 968,
+    })
+  })
+
+  it('uses lesson-specific style and reference ids when present', () => {
+    const image = new File(['practice-image'], 'practice.png', { type: 'image/png' })
+    const payload = buildPracticeEvaluationPayload({
+      image,
+      recordId: 18,
+      lesson: {
+        id: 7,
+        glyph: '永',
+        targetStyleId: 'zhao_mengfu_kaishu',
+        referenceId: 'ref_yong_001',
+      },
+      canvas: { width: 1024, height: 1024 },
+    })
+
+    expect(payload.targetStyleId).toBe('zhao_mengfu_kaishu')
+    expect(payload.referenceId).toBe('ref_yong_001')
+  })
+
+  it('builds practice record context for persistence', () => {
+    expect(buildPracticeRecordContext({
+      lesson: {
+        id: 7,
+        glyph: '永',
+        targetStyleId: 'zhao_mengfu_kaishu',
+        referenceId: 'ref_yong_001',
+      },
+      canvas: { width: 1024, height: 768 },
+      strokesJson: '{"strokes":[]}',
+    })).toEqual({
+      targetChar: '永',
+      targetStyleId: 'zhao_mengfu_kaishu',
+      referenceId: 'ref_yong_001',
+      canvasWidth: 1024,
+      canvasHeight: 768,
+      strokesJson: '{"strokes":[]}',
+    })
+  })
+
+  it('normalizes wrapped API responses', () => {
+    expect(normalizePracticeEvaluation({ data: { task_id: 'eval_1' } })).toEqual({ task_id: 'eval_1' })
+    expect(normalizePracticeEvaluation({ task_id: 'eval_2' })).toEqual({ task_id: 'eval_2' })
+  })
+
+  it('identifies polling states', () => {
+    expect(isPracticeEvaluationPending({ status: 'queued' })).toBe(true)
+    expect(isPracticeEvaluationPending({ status: 'running' })).toBe(true)
+    expect(isPracticeEvaluationPending({ status: 'succeeded' })).toBe(false)
+    expect(isPracticeEvaluationPending({ status: 'failed' })).toBe(false)
+  })
+
+  it('allows retry only before analysis or after failure', () => {
+    expect(canRetryPracticeEvaluation('idle')).toBe(true)
+    expect(canRetryPracticeEvaluation('failed')).toBe(true)
+    expect(canRetryPracticeEvaluation('analyzing')).toBe(false)
+    expect(canRetryPracticeEvaluation('succeeded')).toBe(false)
+  })
+
+  it('maps AI analysis errors to user-facing recovery actions', () => {
+    expect(getPracticeEvaluationErrorAction({ status: 400, message: 'Invalid image' })).toMatchObject({
+      status: 'failed',
+      stopPolling: true,
+      message: '图片无法分析，请重新书写。',
+    })
+    expect(getPracticeEvaluationErrorAction({ status: 404 })).toMatchObject({
+      status: 'failed',
+      stopPolling: true,
+      refreshRecords: true,
+    })
+    expect(getPracticeEvaluationErrorAction({ status: 429, retryAfterMs: 2400 })).toMatchObject({
+      status: 'analyzing',
+      retryAfterMs: 2400,
+    })
+    expect(getPracticeEvaluationErrorAction({ status: 503 })).toMatchObject({
+      status: 'failed',
+      stopPolling: true,
+      message: '模型服务暂不可用，请稍后重试。',
+    })
+  })
+
+  it('falls back when reference assets are not ready', () => {
+    expect(getPracticeEvaluationErrorAction({ code: 'REFERENCE_NOT_READY' })).toMatchObject({
+      status: 'succeeded',
+      fallbackToBasicSegmentation: true,
+      message: '参考字资源未准备，已回退到基础分割展示。',
+    })
+  })
+
+  it('builds display metadata from schema version and capabilities', () => {
+    const presentation = buildPracticeEvaluationPresentation({
+      schema_version: 1,
+      model_version: 'mock-segformer-b2-v1',
+      capabilities: {
+        segmentation: true,
+        style_scoring: false,
+        natural_language_feedback: false,
+      },
+      result: {
+        feedback: [],
+        scores: null,
+        overlay_url: '/assets/overlay.png',
+        mask_assets: { vec1: '/assets/vec1.png' },
+      },
+    })
+
+    expect(presentation).toMatchObject({
+      schemaVersionLabel: 'Schema v1',
+      modelVersionLabel: 'mock-segformer-b2-v1',
+      showSegmentation: true,
+      showScores: false,
+      showNaturalLanguageFeedback: false,
+      hasFeedback: false,
+      feedbackEmptyText: '暂无结构化反馈，当前仅展示分割结果。',
+    })
+  })
+
+  it('builds reserved annotation markers for frontend overlay display', () => {
+    const markers = buildPracticeEvaluationAnnotationMarkers({
+      result: {
+        annotations: [
+          { type: 'stroke_hint', label: 'horizontal stroke', x_pct: 42, y_pct: 34, severity: 'info' },
+          { type: 'structure_warning', label: 'center balance', x: 768, y: 640, severity: 'warning' },
+          { type: 'unknown', label: '', x_pct: 120, y_pct: -5 },
+        ],
+      },
+    }, { width: 1536, height: 1024 })
+
+    expect(markers).toEqual([
+      {
+        key: 'stroke_hint-0',
+        label: 'horizontal stroke',
+        type: 'stroke_hint',
+        severity: 'info',
+        left: '42%',
+        top: '34%',
+      },
+      {
+        key: 'structure_warning-1',
+        label: 'center balance',
+        type: 'structure_warning',
+        severity: 'warning',
+        left: '50%',
+        top: '62.5%',
+      },
+      {
+        key: 'unknown-2',
+        label: 'Annotation 3',
+        type: 'unknown',
+        severity: 'info',
+        left: '100%',
+        top: '0%',
+      },
+    ])
+  })
+
+  it('serializes pointer stroke data for backend persistence', () => {
+    const start = 1000
+    const canvas = {
+      getBoundingClientRect: () => ({ left: 10, top: 20 }),
+    }
+    const event = {
+      clientX: 42,
+      clientY: 65,
+      timeStamp: 1120,
+      pressure: 0.62,
+    }
+
+    expect(buildStrokePoint(event, canvas, start)).toEqual({
+      x: 32,
+      y: 45,
+      t_ms: 120,
+      pressure: 0.62,
+    })
+    expect(serializeStrokeGroups([[buildStrokePoint(event, canvas, start)]])).toBe(
+      '{"strokes":[[{"x":32,"y":45,"t_ms":120,"pressure":0.62}]]}',
+    )
+  })
+})

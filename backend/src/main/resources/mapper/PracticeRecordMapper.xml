@@ -2,8 +2,14 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.onestroke.onestroke.mapper.PracticeRecordMapper">
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        insert into practice_records (user_id, title, practice_date, course, image, summary, teacher_comment)
-        values (#{userId}, #{title}, #{practiceDate}, #{course}, #{image}, #{summary}, #{teacherComment})
+        insert into practice_records (
+            user_id, title, practice_date, course, image, summary, teacher_comment,
+            target_char, target_style_id, reference_id, canvas_width, canvas_height, strokes_json
+        )
+        values (
+            #{userId}, #{title}, #{practiceDate}, #{course}, #{image}, #{summary}, #{teacherComment},
+            #{targetChar}, #{targetStyleId}, #{referenceId}, #{canvasWidth}, #{canvasHeight}, #{strokesJson}
+        )
     </insert>
 
     <update id="update">
@@ -14,6 +20,12 @@
             image = #{image},
             summary = #{summary},
             teacher_comment = #{teacherComment},
+            target_char = #{targetChar},
+            target_style_id = #{targetStyleId},
+            reference_id = #{referenceId},
+            canvas_width = #{canvasWidth},
+            canvas_height = #{canvasHeight},
+            strokes_json = #{strokesJson},
             updated_at = current_timestamp
         where id = #{id} and user_id = #{userId}
     </update>

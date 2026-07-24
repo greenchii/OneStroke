@@ -5,8 +5,10 @@ import { checkin, getCheckinStats, getTodayCheckin } from './checkin'
 import { getCourseDetail, listCourses, listLessons } from './course'
 import {
   createPracticeRecord,
+  createPracticeEvaluation,
   deletePracticeRecord,
   getPracticeTips,
+  getPracticeEvaluation,
   listPracticeRecords,
   uploadPracticeImage,
   updatePracticeRecord,
@@ -104,6 +106,41 @@ describe('practice API routes', () => {
     })
     expect(capturedConfig.data).toBeInstanceOf(FormData)
     expect(capturedConfig.data.get('file')).toBe(image)
+  })
+
+  it('maps practice evaluation task requests', async () => {
+    const image = new File(['practice-image'], 'practice.png', { type: 'image/png' })
+
+    await createPracticeEvaluation({
+      image,
+      practiceId: 12,
+      targetChar: '永',
+      targetStyleId: 'zhao_mengfu_kaishu',
+      referenceId: 'ref_yong_001',
+      canvasWidth: 1024,
+      canvasHeight: 1024,
+      strokesJson: '{"strokes":[]}',
+    })
+
+    expect(capturedConfig).toMatchObject({
+      method: 'post',
+      url: '/v1/practice-evaluations',
+    })
+    expect(capturedConfig.data).toBeInstanceOf(FormData)
+    expect(capturedConfig.data.get('image')).toBe(image)
+    expect(capturedConfig.data.get('practice_id')).toBe('12')
+    expect(capturedConfig.data.get('target_char')).toBe('永')
+    expect(capturedConfig.data.get('target_style_id')).toBe('zhao_mengfu_kaishu')
+    expect(capturedConfig.data.get('reference_id')).toBe('ref_yong_001')
+    expect(capturedConfig.data.get('canvas_width')).toBe('1024')
+    expect(capturedConfig.data.get('canvas_height')).toBe('1024')
+    expect(capturedConfig.data.get('strokes_json')).toBe('{"strokes":[]}')
+
+    await getPracticeEvaluation('eval_20260723_000001')
+    expect(capturedConfig).toMatchObject({
+      method: 'get',
+      url: '/v1/practice-evaluations/eval_20260723_000001',
+    })
   })
 })
 

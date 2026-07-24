@@ -123,6 +123,34 @@ class OneStrokeApplicationTests {
                 .andExpect(jsonPath("$.data.totalDays").value(greaterThanOrEqualTo(1)));
     }
 
+    @Test
+    void practiceRecordsPersistAnalysisContext() throws Exception {
+        String token = registerAndGetToken("practice-context-user");
+
+        mockMvc.perform(post("/api/practice/records")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "永字练习",
+                                  "image": "/uploads/practice/context.png",
+                                  "targetChar": "永",
+                                  "targetStyleId": "zhao_mengfu_kaishu",
+                                  "referenceId": "ref_yong_001",
+                                  "canvasWidth": 1024,
+                                  "canvasHeight": 768,
+                                  "strokesJson": "{\\"strokes\\":[]}"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.targetChar").value("永"))
+                .andExpect(jsonPath("$.data.targetStyleId").value("zhao_mengfu_kaishu"))
+                .andExpect(jsonPath("$.data.referenceId").value("ref_yong_001"))
+                .andExpect(jsonPath("$.data.canvasWidth").value(1024))
+                .andExpect(jsonPath("$.data.canvasHeight").value(768))
+                .andExpect(jsonPath("$.data.strokesJson").value("{\"strokes\":[]}"));
+    }
+
     private String registerAndGetToken(String account) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)

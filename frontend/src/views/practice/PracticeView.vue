@@ -1,16 +1,30 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft, Check, EditPen, Delete, RefreshLeft, Grid, View } from '@element-plus/icons-vue'
 import { listCourses, listLessons } from '../../api/course'
 import {
+  createPracticeEvaluation,
   createPracticeRecord,
+  getPracticeEvaluation,
   getPracticeTips,
   updatePracticeRecord,
   uploadPracticeImage,
 } from '../../api/practice'
 import { savePracticeSession } from './practiceSave'
+import {
+  buildPracticeEvaluationAnnotationMarkers,
+  buildPracticeEvaluationPayload,
+  buildPracticeEvaluationPresentation,
+  buildPracticeRecordContext,
+  buildStrokePoint,
+  canvasToWhitePngFile,
+  getPracticeEvaluationErrorAction,
+  isPracticeEvaluationPending,
+  normalizePracticeEvaluation,
+  serializeStrokeGroups,
+} from './practiceEvaluation'
 
 const route = useRoute()
 const lessons = ref([])
@@ -29,6 +43,32 @@ const showReference = ref(false)
 const referenceOpacity = ref(30)
 const saving = ref(false)
 const savedRecordId = ref(null)
+const aiStatus = ref('idle')
+const aiTaskId = ref('')
+const aiResult = ref(null)
+const aiError = ref('')
+const strokeGroups = ref([])
+const currentStroke = ref(null)
+const strokeStartTime = ref(0)
+let evaluationPollTimer = null
+
+const aiStatusLabel = computed(() => {
+  if (aiStatus.value === 'analyzing') return 'AI 分析中'
+  if (aiStatus.value === 'succeeded') return 'AI 分析完成'
+  if (aiStatus.value === 'failed') return 'AI 分析失败'
+  return '保存练字后分析'
+})
+
+const aiPresentation = computed(() => buildPracticeEvaluationPresentation(aiResult.value))
+const maskAssets = computed(() => aiPresentation.value.showSegmentation ? aiResult.value?.result?.mask_assets || {} : {})
+const overlayUrl = computed(() => aiPresentation.value.showSegmentation ? aiResult.value?.result?.overlay_url || '' : '')
+const feedbackList = computed(() => aiPresentation.value.hasFeedback ? aiPresentation.value.feedback : [])
+const hasAnalysisVisual = computed(() => Boolean(overlayUrl.value || Object.keys(maskAssets.value).length))
+const annotationMarkers = computed(() => buildPracticeEvaluationAnnotationMarkers(aiResult.value, {
+  width: canvasRef.value?.width || 1024,
+  height: canvasRef.value?.height || 1024,
+}))
+const strokesJson = computed(() => serializeStrokeGroups(strokeGroups.value))
 
 function getPoint(event) {
   const rect = canvasRef.value.getBoundingClientRect()
@@ -37,7 +77,9 @@ function getPoint(event) {
 
 function startDraw(event) {
   drawing.value = true
+  strokeStartTime.value = event.timeStamp || performance.now()
   const point = getPoint(event)
+  currentStroke.value = [buildStrokePoint(event, canvasRef.value, strokeStartTime.value)]
   ctx.value.beginPath()
   ctx.value.moveTo(point.x, point.y)
 }
@@ -45,6 +87,7 @@ function startDraw(event) {
 function draw(event) {
   if (!drawing.value) return
   const point = getPoint(event)
+  currentStroke.value?.push(buildStrokePoint(event, canvasRef.value, strokeStartTime.value))
   ctx.value.lineWidth = penSize.value
   ctx.value.lineCap = 'round'
   ctx.value.lineJoin = 'round'
@@ -54,23 +97,102 @@ function draw(event) {
 }
 
 function stopDraw() {
+  if (drawing.value && currentStroke.value?.length) {
+    strokeGroups.value.push(currentStroke.value)
+  }
+  currentStroke.value = null
   drawing.value = false
 }
 
 function clearCanvas() {
   ctx.value.clearRect(0, 0, canvasRef.value.width, canvasRef.value.height)
+  strokeGroups.value = []
+  currentStroke.value = null
 }
 
 function canvasToPngFile() {
-  return new Promise((resolve, reject) => {
-    canvasRef.value.toBlob((blob) => {
-      if (!blob) {
-        reject(new Error('练字图片生成失败'))
+  return canvasToWhitePngFile(canvasRef.value, `practice-${lesson.value.id}.png`)
+}
+
+function clearEvaluationPoll() {
+  if (evaluationPollTimer) {
+    clearTimeout(evaluationPollTimer)
+    evaluationPollTimer = null
+  }
+}
+
+function evaluationPayload(imageFile, recordId) {
+  return buildPracticeEvaluationPayload({
+    image: imageFile,
+    recordId,
+    lesson: lesson.value,
+    canvas: canvasRef.value,
+    strokesJson: strokesJson.value,
+  })
+}
+
+function applyEvaluationError(error, taskId = aiTaskId.value) {
+  const action = getPracticeEvaluationErrorAction(error)
+  aiStatus.value = action.status
+  aiError.value = action.message
+
+  if (action.stopPolling) {
+    clearEvaluationPoll()
+  }
+  if (action.retryAfterMs && taskId) {
+    pollEvaluation(taskId, action.retryAfterMs)
+  }
+}
+
+async function startEvaluation(imageFile, recordId) {
+  clearEvaluationPoll()
+  aiStatus.value = 'analyzing'
+  aiError.value = ''
+  aiResult.value = null
+  try {
+    const task = await createPracticeEvaluation(evaluationPayload(imageFile, recordId))
+    aiTaskId.value = task.task_id
+    pollEvaluation(task.task_id, task.poll_after_ms || 1000)
+  } catch (error) {
+    applyEvaluationError(error)
+  }
+}
+
+function pollEvaluation(taskId, delay = 1000) {
+  clearEvaluationPoll()
+  evaluationPollTimer = setTimeout(async () => {
+    try {
+      const evaluation = normalizePracticeEvaluation(await getPracticeEvaluation(taskId))
+      aiResult.value = evaluation
+      if (evaluation.status === 'succeeded') {
+        aiStatus.value = 'succeeded'
+        clearEvaluationPoll()
         return
       }
-      resolve(new File([blob], `practice-${lesson.value.id}.png`, { type: 'image/png' }))
-    }, 'image/png')
-  })
+      if (evaluation.status === 'failed') {
+        aiStatus.value = 'failed'
+        aiError.value = evaluation.error_message || 'AI 分析失败，可重新分析'
+        clearEvaluationPoll()
+        return
+      }
+      if (isPracticeEvaluationPending(evaluation)) {
+        aiStatus.value = 'analyzing'
+        pollEvaluation(taskId, 1500)
+      }
+    } catch (error) {
+      applyEvaluationError(error, taskId)
+    }
+  }, delay)
+}
+
+async function retryEvaluation() {
+  if (!savedRecordId.value || saving.value || aiStatus.value === 'analyzing') return
+  try {
+    const imageFile = await canvasToPngFile()
+    await startEvaluation(imageFile, savedRecordId.value)
+  } catch (error) {
+    applyEvaluationError(error)
+  }
 }
 
 async function savePractice() {
@@ -87,6 +209,11 @@ async function savePractice() {
       image: uploaded.url,
       summary: `完成“${lesson.value.glyph}”字临摹练习。`,
       teacherComment: feedback,
+      ...buildPracticeRecordContext({
+        lesson: lesson.value,
+        canvas: canvasRef.value,
+        strokesJson: strokesJson.value,
+      }),
     }
     const record = await savePracticeSession({
       recordId: savedRecordId.value,
@@ -95,6 +222,7 @@ async function savePractice() {
       update: updatePracticeRecord,
     })
     savedRecordId.value = record.id
+    await startEvaluation(imageFile, record.id)
     ElMessage.success('保存成功')
   } catch (error) {
     ElMessage.error(error.message)
@@ -119,6 +247,10 @@ onMounted(async () => {
   } catch (error) {
     ElMessage.error(error.message)
   }
+})
+
+onBeforeUnmount(() => {
+  clearEvaluationPoll()
 })
 </script>
 
@@ -188,6 +320,56 @@ onMounted(async () => {
         ></canvas>
       </div>
       <div class="ai-panel">
+        <div class="ai-panel-head">
+          <h3>AI 保存后分析</h3>
+          <span class="ai-status" :class="aiStatus">{{ aiStatusLabel }}</span>
+        </div>
+        <p v-if="aiStatus === 'idle'">保存练字后，系统会创建 AI 分析任务并展示标注结果。</p>
+        <p v-else-if="aiStatus === 'analyzing'">AI 分析中，请稍候。练习记录已保存，可以继续修改后再次保存。</p>
+        <template v-else-if="aiStatus === 'succeeded'">
+          <p v-if="aiError">{{ aiError }}</p>
+          <div v-if="aiStatus === 'succeeded'" class="analysis-meta">
+            <span>{{ aiPresentation.modelVersionLabel }}</span>
+            <span>{{ aiPresentation.schemaVersionLabel }}</span>
+          </div>
+          <p v-else>AI 分析完成，已生成本次练习的标注结果。</p>
+          <a v-if="overlayUrl" class="analysis-link" :href="overlayUrl" target="_blank" rel="noreferrer">查看叠加标注</a>
+          <div v-if="annotationMarkers.length" class="annotation-preview">
+            <div class="annotation-preview__canvas">
+              <div
+                v-for="marker in annotationMarkers"
+                :key="marker.key"
+                class="annotation-marker"
+                :class="`annotation-marker--${marker.severity}`"
+                :style="{ left: marker.left, top: marker.top }"
+              >
+                <span class="annotation-dot"></span>
+                <span class="annotation-label">{{ marker.label }}</span>
+              </div>
+            </div>
+          </div>
+          <div v-if="hasAnalysisVisual" class="mask-list">
+            <a
+              v-for="(url, name) in maskAssets"
+              :key="name"
+              :href="url"
+              target="_blank"
+              rel="noreferrer"
+            >{{ name }}</a>
+          </div>
+          <ul v-if="feedbackList.length" class="feedback-list">
+            <li v-for="item in feedbackList" :key="item.type || item.message">{{ item.message }}</li>
+          </ul>
+          <p v-else class="analysis-empty">{{ aiPresentation.feedbackEmptyText }}</p>
+          <p v-if="!aiPresentation.showScores" class="analysis-empty">v1 暂无可靠评分，已隐藏评分模块。</p>
+          <p v-if="!aiPresentation.showNaturalLanguageFeedback" class="analysis-empty">当前模型不生成老师自然语言评语。</p>
+        </template>
+        <template v-else>
+          <p>{{ aiError || 'AI 分析失败，可重新分析。练习记录已保存。' }}</p>
+          <button class="retry-button" @click="retryEvaluation">重新分析</button>
+        </template>
+      </div>
+      <div class="ai-panel legacy-ai-panel" aria-hidden="true">
         <h3>AI实时批改</h3>
         <p>您的“{{ lesson.glyph }}”字写得不错！建议注意：横画保持平稳，竖钩收笔更果断。</p>
       </div>
@@ -422,5 +604,163 @@ canvas {
 .ai-panel h3 {
   margin: 0 0 10px;
   color: var(--primary);
+}
+
+.legacy-ai-panel {
+  display: none;
+}
+
+.ai-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.ai-panel-head h3 {
+  margin: 0;
+}
+
+.ai-status {
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: var(--primary);
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ai-status.analyzing {
+  color: #5c7cfa;
+  background: #edf2ff;
+}
+
+.ai-status.succeeded {
+  color: var(--green);
+  background: #def8ed;
+}
+
+.ai-status.failed {
+  color: #d9480f;
+  background: #fff0e6;
+}
+
+.analysis-link,
+.mask-list a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--primary);
+  background: #fff;
+  font-weight: 700;
+}
+
+.analysis-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.analysis-meta span,
+.analysis-empty {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.analysis-empty {
+  margin: 8px 8px 0 0;
+}
+
+.mask-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.annotation-preview {
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid rgba(143, 99, 244, 0.18);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.68);
+}
+
+.annotation-preview__canvas {
+  position: relative;
+  min-height: 150px;
+  border-radius: 10px;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 4px), #eee9fb calc(50% - 4px), #eee9fb calc(50% + 4px), transparent calc(50% + 4px)),
+    linear-gradient(0deg, transparent calc(50% - 4px), #eee9fb calc(50% - 4px), #eee9fb calc(50% + 4px), transparent calc(50% + 4px)),
+    #fff;
+  overflow: hidden;
+}
+
+.annotation-marker {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 72%;
+  transform: translate(-10px, -50%);
+  pointer-events: none;
+}
+
+.annotation-dot {
+  width: 12px;
+  height: 12px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 3px rgba(143, 99, 244, 0.2);
+}
+
+.annotation-label {
+  padding: 4px 8px;
+  border-radius: 999px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.92);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 8px 18px rgba(143, 99, 244, 0.14);
+}
+
+.annotation-marker--warning .annotation-dot {
+  background: #ee3f4d;
+  box-shadow: 0 0 0 3px rgba(238, 63, 77, 0.18);
+}
+
+.annotation-marker--success .annotation-dot {
+  background: #18bfa5;
+  box-shadow: 0 0 0 3px rgba(24, 191, 165, 0.18);
+}
+
+.feedback-list {
+  margin: 12px 0 0;
+  padding-left: 18px;
+}
+
+.retry-button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  color: #fff;
+  background: var(--primary);
+  font-weight: 700;
+  cursor: pointer;
 }
 </style>

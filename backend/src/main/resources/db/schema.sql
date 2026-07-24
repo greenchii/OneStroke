@@ -11,6 +11,7 @@ drop table if exists assignment_submissions;
 drop table if exists assignments;
 drop table if exists checkins;
 drop table if exists works;
+drop table if exists practice_evaluations;
 drop table if exists practice_tips;
 drop table if exists practice_records;
 drop table if exists course_reviews;
@@ -233,9 +234,43 @@ create table practice_records (
     image varchar(512),
     summary varchar(512),
     teacher_comment varchar(512),
+    target_char varchar(16),
+    target_style_id varchar(64),
+    reference_id varchar(64),
+    canvas_width int,
+    canvas_height int,
+    strokes_json longtext,
     created_at timestamp not null default current_timestamp,
     updated_at timestamp not null default current_timestamp on update current_timestamp,
     constraint fk_practice_records_user foreign key (user_id) references users(id)
+);
+
+create table practice_evaluations (
+    id bigint primary key auto_increment,
+    task_id varchar(64) not null unique,
+    user_id bigint not null,
+    practice_id bigint not null,
+    status varchar(16) not null default 'queued',
+    target_char varchar(16) not null,
+    target_style_id varchar(64) not null,
+    reference_id varchar(64),
+    canvas_width int not null,
+    canvas_height int not null,
+    image_url varchar(1024) not null,
+    strokes_json longtext,
+    schema_version int not null default 1,
+    model_version varchar(64) not null,
+    capabilities_json varchar(1000) not null,
+    result_json longtext not null,
+    error_code varchar(32),
+    error_message varchar(512),
+    latency_ms int not null default 0,
+    created_at timestamp not null default current_timestamp,
+    updated_at timestamp not null default current_timestamp on update current_timestamp,
+    index idx_practice_evaluations_user_task (user_id, task_id),
+    index idx_practice_evaluations_practice (practice_id),
+    constraint fk_practice_evaluations_user foreign key (user_id) references users(id),
+    constraint fk_practice_evaluations_practice foreign key (practice_id) references practice_records(id)
 );
 
 create table practice_tips (
