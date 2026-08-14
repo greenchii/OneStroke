@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import html.parser
 import json
 import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -21,6 +23,15 @@ from pathlib import Path, PurePosixPath
 
 RELEASE_ID_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 EXPECTED_ARTIFACTS = ("onestroke-backend.jar", "frontend-dist.tar.gz")
+REQUIRED_ENVIRONMENT_KEYS = (
+    "DB_USERNAME",
+    "DB_PASSWORD",
+    "JWT_SECRET",
+    "FILE_STORAGE_LOCATION",
+    "FILE_STORAGE_PUBLIC_BASE_URL",
+    "ONESTROKE_MODEL_BASE_URL",
+    "ONESTROKE_MODEL_API_KEY",
+)
 
 
 @dataclass(frozen=True)
@@ -160,10 +171,31 @@ def wait_for_backend(attempts: int = 45, delay_seconds: int = 2) -> None:
     raise RuntimeError("backend health check did not become UP")
 
 
+class FrontendAssetParser(html.parser.HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.assets: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        if tag == "script" and values.get("src"):
+            self.assets.append(values["src"])
+        if tag == "link" and values.get("rel") == "stylesheet" and values.get("href"):
+            self.assets.append(values["href"])
+
+
 def validate_frontend() -> None:
     html = http_get("http://127.0.0.1/", headers={"Host": "onestroke.cn"})
     if b'<div id="app"></div>' not in html:
         raise RuntimeError("Nginx did not serve the expected OneStroke frontend")
+    parser = FrontendAssetParser()
+    parser.feed(html.decode("utf-8"))
+    assets = [asset for asset in parser.assets if asset.startswith("/assets/")]
+    if not assets or not any(asset.endswith(".js") for asset in assets):
+        raise RuntimeError("frontend index does not reference a built JavaScript asset")
+    for asset in assets:
+        if not http_get(f"http://127.0.0.1{asset}", headers={"Host": "onestroke.cn"}):
+            raise RuntimeError(f"frontend asset is empty: {asset}")
 
 
 def validate_model(environment_file: Path) -> None:
@@ -176,6 +208,40 @@ def validate_model(environment_file: Path) -> None:
     http_get(f"{base_url}/course-catalog", headers={"Authorization": f"Bearer {api_key}"})
 
 
+def read_systemd_property(property_name: str) -> str:
+    result = subprocess.run(
+        ["systemctl", "show", "onestroke-backend.service", f"--property={property_name}", "--value"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.strip()
+
+
+def validate_runtime_invariants(config: DeploymentConfig, systemd_property=read_systemd_property) -> None:
+    environment_file = config.environment_file
+    if not environment_file.is_file():
+        raise RuntimeError("production environment file is missing")
+    if os.name == "posix":
+        mode = stat.S_IMODE(environment_file.stat().st_mode)
+        if mode & 0o027:
+            raise RuntimeError("production environment file permissions must be 0640 or stricter")
+        if getattr(os, "geteuid", lambda: 1)() == 0 and environment_file.stat().st_uid != 0:
+            raise RuntimeError("production environment file must be owned by root")
+
+    values = parse_environment_file(environment_file)
+    missing = [key for key in REQUIRED_ENVIRONMENT_KEYS if not values.get(key)]
+    if missing:
+        raise RuntimeError("production environment is missing required keys: " + ", ".join(missing))
+
+    service_user = systemd_property("User")
+    if not service_user or service_user == "root":
+        raise RuntimeError("backend service must declare a non-root User")
+    environment_files = systemd_property("EnvironmentFiles")
+    if str(environment_file) not in environment_files:
+        raise RuntimeError("backend service does not load the production environment file")
+
+
 def extract_frontend(archive_path: Path, destination: Path) -> None:
     validate_frontend_archive(archive_path)
     destination.mkdir(parents=False)
@@ -185,25 +251,41 @@ def extract_frontend(archive_path: Path, destination: Path) -> None:
 
 def rollback(config: DeploymentConfig, backup_dir: Path) -> None:
     log("deployment failed; restoring previous release")
-    run("systemctl", "stop", config.service_name)
+    errors: list[str] = []
+    try:
+        run("systemctl", "stop", config.service_name)
+    except Exception as error:
+        errors.append(f"service stop failed: {error}")
 
-    previous_frontend = backup_dir / "frontend-dist"
-    if previous_frontend.exists():
-        if config.frontend_dir.exists():
-            failed_frontend = backup_dir / "failed-frontend-dist"
-            if failed_frontend.exists():
-                shutil.rmtree(failed_frontend)
-            os.replace(config.frontend_dir, failed_frontend)
-        os.replace(previous_frontend, config.frontend_dir)
+    try:
+        previous_frontend = backup_dir / "frontend-dist"
+        if previous_frontend.exists():
+            if config.frontend_dir.exists():
+                failed_frontend = backup_dir / "failed-frontend-dist"
+                if failed_frontend.exists():
+                    shutil.rmtree(failed_frontend)
+                os.replace(config.frontend_dir, failed_frontend)
+            os.replace(previous_frontend, config.frontend_dir)
+    except Exception as error:
+        errors.append(f"frontend restore failed: {error}")
 
-    previous_jar = backup_dir / "onestroke-backend.jar"
-    if previous_jar.exists():
-        restore_jar = config.backend_jar.with_name(f".{config.backend_jar.name}.restore")
-        shutil.copy2(previous_jar, restore_jar)
-        os.replace(restore_jar, config.backend_jar)
+    try:
+        previous_jar = backup_dir / "onestroke-backend.jar"
+        if previous_jar.exists():
+            restore_jar = config.backend_jar.with_name(f".{config.backend_jar.name}.restore")
+            shutil.copy2(previous_jar, restore_jar)
+            os.replace(restore_jar, config.backend_jar)
+    except Exception as error:
+        errors.append(f"backend restore failed: {error}")
 
-    run("systemctl", "restart", config.service_name)
-    wait_for_backend()
+    try:
+        run("systemctl", "restart", config.service_name)
+        wait_for_backend()
+    except Exception as error:
+        errors.append(f"restored backend health failed: {error}")
+
+    if errors:
+        raise RuntimeError("rollback completed with errors: " + "; ".join(errors))
     log("previous release restored")
 
 
@@ -211,8 +293,7 @@ def deploy(release_id: str, config: DeploymentConfig = DeploymentConfig()) -> No
     release_dir = resolve_release_dir(config.release_root, release_id)
     validate_checksums(release_dir)
     validate_frontend_archive(release_dir / "frontend-dist.tar.gz")
-    if not config.environment_file.is_file():
-        raise RuntimeError("production environment file is missing")
+    validate_runtime_invariants(config)
     if not config.frontend_dir.is_dir() or not config.backend_jar.is_file():
         raise RuntimeError("current production frontend or backend is missing")
 

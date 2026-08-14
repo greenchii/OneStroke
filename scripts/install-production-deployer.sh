@@ -6,7 +6,12 @@ if [[ ${EUID} -ne 0 ]]; then
   exit 1
 fi
 
-deploy_user="${1:-admin}"
+if [[ $# -ne 0 ]]; then
+  echo "This installer supports only the production admin account." >&2
+  exit 1
+fi
+
+deploy_user="admin"
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source_script="${script_dir}/deploy_onestroke.py"
 deployer="/usr/local/sbin/deploy-onestroke"
