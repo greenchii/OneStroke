@@ -6,11 +6,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class DeploymentFilesTests(unittest.TestCase):
-    def test_workflow_is_manual_main_only_and_uses_repository_scripts(self):
+    def test_workflow_deploys_main_pushes_and_supports_manual_reruns(self):
         workflow = (ROOT / ".github/workflows/deploy-production.yml").read_text(encoding="utf-8")
 
         self.assertIn("workflow_dispatch:", workflow)
-        self.assertNotIn("push:", workflow)
+        self.assertIn("push:", workflow)
+        self.assertIn("branches: [main]", workflow)
         self.assertIn("if: github.ref == 'refs/heads/main'", workflow)
         self.assertIn("python -m unittest discover -s scripts/tests", workflow)
         self.assertIn("python scripts/check_no_committed_secrets.py", workflow)
