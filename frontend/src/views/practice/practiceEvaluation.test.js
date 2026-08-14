@@ -149,6 +149,46 @@ describe('practice evaluation state helpers', () => {
     })
   })
 
+  it('prefers model ai feedback items and exposes the structure score label', () => {
+    const presentation = buildPracticeEvaluationPresentation({
+      schema_version: 1,
+      model_version: 'segformer-b2-v1',
+      capabilities: {
+        segmentation: true,
+        style_scoring: true,
+        natural_language_feedback: true,
+      },
+      result: {
+        scores: { prototype_structure_score: 6.18 },
+        feedback: [{ message: 'fallback' }],
+        ai_feedback: {
+          source: 'deterministic',
+          items: [{ title: '整体大小比例', message: '面积偏大', action: '控制整体大小' }],
+        },
+        alignment_overlay_url: '/api/alignment',
+      },
+    })
+
+    expect(presentation.feedback).toEqual([{ title: '整体大小比例', message: '面积偏大', action: '控制整体大小' }])
+    expect(presentation.structureScoreLabel).toBe('6 分')
+    expect(presentation.structureScoreTone).toBe('danger')
+    expect(presentation.feedbackSource).toBe('deterministic')
+  })
+
+  it('maps structure score tones for display emphasis', () => {
+    function tone(score) {
+      return buildPracticeEvaluationPresentation({
+        capabilities: { style_scoring: true },
+        result: { scores: { prototype_structure_score: score } },
+      }).structureScoreTone
+    }
+
+    expect(tone(59.9)).toBe('danger')
+    expect(tone(60)).toBe('warning')
+    expect(tone(80)).toBe('warning')
+    expect(tone(90)).toBe('success')
+  })
+
   it('builds reserved annotation markers for frontend overlay display', () => {
     const markers = buildPracticeEvaluationAnnotationMarkers({
       result: {

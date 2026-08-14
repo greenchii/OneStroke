@@ -2,6 +2,10 @@
 backend/target/
 backend/uploads/
 
+# Python verification output
+__pycache__/
+*.pyc
+
 # Frontend dependencies and build output
 frontend/node_modules/
 frontend/dist/
@@ -17,7 +21,11 @@ frontend/dist/
 # OS and IDE files
 .DS_Store
 .idea/
+.vscode/
 *.iml
+
+# Local runtime uploads
+/uploads/
 
 # Local isolated development worktrees
 .worktrees/

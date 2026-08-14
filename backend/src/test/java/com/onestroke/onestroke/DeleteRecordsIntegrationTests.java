@@ -46,6 +46,31 @@ class DeleteRecordsIntegrationTests {
     }
 
     @Test
+    void deletesPracticeRecordWithEvaluationResults() throws Exception {
+        String token = registerAndGetToken();
+        long id = createAndGetId("/api/practice/records", token, """
+                {"title":"亮字练习","image":"/uploads/practice/test.png"}
+                """);
+        Long userId = jdbcTemplate.queryForObject("select user_id from practice_records where id = ?", Long.class, id);
+        jdbcTemplate.update("""
+                insert into practice_evaluations (
+                    task_id, user_id, practice_id, status, target_char, target_style_id,
+                    canvas_width, canvas_height, image_url, schema_version, model_version,
+                    capabilities_json, result_json, latency_ms
+                ) values (?, ?, ?, 'succeeded', '亮', 'ouyang_xun_regular_calli_tongji_beta',
+                    1024, 1024, '/uploads/practice/test.png', 1, 'segformer-b2-v1',
+                    '{}', '{}', 0)
+                """, "eval_delete_" + id, userId, id);
+
+        mockMvc.perform(delete("/api/practice/records/{id}", id)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        assertEquals(0, countById("practice_evaluations", id, "practice_id"));
+        assertEquals(0, countById("practice_records", id));
+    }
+
+    @Test
     void physicallyDeletesWorkOwnedByCurrentUser() throws Exception {
         String token = registerAndGetToken();
         long id = createAndGetId("/api/works", token, """
@@ -83,5 +108,9 @@ class DeleteRecordsIntegrationTests {
 
     private int countById(String table, long id) {
         return jdbcTemplate.queryForObject("select count(*) from " + table + " where id = ?", Integer.class, id);
+    }
+
+    private int countById(String table, long id, String column) {
+        return jdbcTemplate.queryForObject("select count(*) from " + table + " where " + column + " = ?", Integer.class, id);
     }
 }

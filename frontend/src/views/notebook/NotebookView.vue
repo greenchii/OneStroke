@@ -5,6 +5,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Delete, EditPen } from '@element-plus/icons-vue'
 import { deletePracticeRecord, listPracticeRecords } from '../../api/practice'
 import ContentState from '../../components/ContentState.vue'
+import { FIRST_PRACTICE_ROUTE } from '../practice/practiceLesson'
 
 const router = useRouter()
 const notebookPages = ref([])
@@ -57,7 +58,7 @@ onMounted(loadPages)
   <div class="notebook-page">
     <header class="notebook-top">
       <h1 class="page-title">我的练字笔记本</h1>
-      <button class="primary-button" @click="router.push('/practice/103')">+ 新建页面</button>
+      <button class="primary-button" @click="router.push(FIRST_PRACTICE_ROUTE)">+ 新建页面</button>
     </header>
     <div v-if="loading" class="notebook-state">
       <ContentState status="loading" />
@@ -79,7 +80,7 @@ onMounted(loadPages)
         title="还没有练字笔记"
         description="完成第一次临摹练习后，你的练习记录和老师评语会出现在这里"
         action-text="开始第一次练习"
-        @action="router.push('/practice/103')"
+        @action="router.push(FIRST_PRACTICE_ROUTE)"
       />
     </div>
     <div v-else class="notebook-layout">

@@ -13,6 +13,7 @@ export function buildPracticeRecordContext({ lesson, canvas, strokesJson }) {
   const context = {
     targetChar: lesson.glyph,
     targetStyleId: lesson.targetStyleId || DEFAULT_TARGET_STYLE_ID,
+    courseId: lesson.modelCourseId || lesson.model_course_id,
     referenceId: lesson.referenceId || `lesson_${lesson.id}`,
     canvasWidth: canvas.width,
     canvasHeight: canvas.height,
@@ -26,21 +27,33 @@ export function buildPracticeRecordContext({ lesson, canvas, strokesJson }) {
 export function buildPracticeEvaluationPresentation(evaluation) {
   const capabilities = evaluation?.capabilities || {}
   const result = evaluation?.result || {}
-  const feedback = Array.isArray(result.feedback) ? result.feedback : []
+  const feedback = Array.isArray(result.ai_feedback?.items) ? result.ai_feedback.items : (Array.isArray(result.feedback) ? result.feedback : [])
   const scores = result.scores
   const maskAssets = result.mask_assets || {}
   const overlayUrl = result.overlay_url || ''
+  const alignmentOverlayUrl = result.alignment_overlay_url || ''
+  const structureScore = Number(scores?.prototype_structure_score)
 
   return {
     schemaVersionLabel: evaluation?.schema_version ? `Schema v${evaluation.schema_version}` : 'Schema unknown',
     modelVersionLabel: evaluation?.model_version || '模型版本未知',
-    showSegmentation: Boolean(capabilities.segmentation && (overlayUrl || Object.keys(maskAssets).length)),
+    showSegmentation: Boolean(capabilities.segmentation && (overlayUrl || alignmentOverlayUrl || Object.keys(maskAssets).length)),
     showScores: Boolean(capabilities.style_scoring && scores),
+    structureScoreLabel: Number.isFinite(structureScore) ? `${Math.round(structureScore)} 分` : '',
+    structureScoreTone: scoreTone(structureScore),
     showNaturalLanguageFeedback: Boolean(capabilities.natural_language_feedback),
+    feedbackSource: result.ai_feedback?.source || 'rules',
     hasFeedback: feedback.length > 0,
     feedback,
     feedbackEmptyText: '暂无结构化反馈，当前仅展示分割结果。',
   }
+}
+
+function scoreTone(score) {
+  if (!Number.isFinite(score)) return 'neutral'
+  if (score < 60) return 'danger'
+  if (score >= 90) return 'success'
+  return 'warning'
 }
 
 function clampPercent(value) {

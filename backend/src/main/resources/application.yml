@@ -32,3 +32,9 @@ app:
   storage:
     location: ${FILE_STORAGE_LOCATION:uploads}
     public-base-url: ${FILE_STORAGE_PUBLIC_BASE_URL:/uploads}
+  model-api:
+    base-url: "${ONESTROKE_MODEL_BASE_URL:}"
+    api-key: "${ONESTROKE_MODEL_API_KEY:}"
+    default-course-id: ${MODEL_API_DEFAULT_COURSE_ID:ouyang_xun_regular_100_beta}
+    connect-timeout-ms: ${MODEL_API_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${MODEL_API_READ_TIMEOUT_MS:120000}

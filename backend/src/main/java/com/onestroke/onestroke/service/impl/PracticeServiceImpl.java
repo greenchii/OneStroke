@@ -3,6 +3,7 @@ package com.onestroke.onestroke.service.impl;
 import com.onestroke.onestroke.common.BusinessException;
 import com.onestroke.onestroke.common.ErrorCode;
 import com.onestroke.onestroke.dto.PracticeRecordRequest;
+import com.onestroke.onestroke.mapper.PracticeEvaluationMapper;
 import com.onestroke.onestroke.pojo.PracticeRecord;
 import com.onestroke.onestroke.mapper.PracticeRecordMapper;
 import com.onestroke.onestroke.mapper.PracticeTipMapper;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PracticeServiceImpl implements PracticeService {
 
     private final PracticeRecordMapper practiceRecordMapper;
+    private final PracticeEvaluationMapper practiceEvaluationMapper;
     private final PracticeTipMapper practiceTipMapper;
 
     @Override
@@ -54,6 +56,7 @@ public class PracticeServiceImpl implements PracticeService {
     @Override
     @Transactional
     public void deleteRecord(Long userId, Long id) {
+        practiceEvaluationMapper.deleteByPracticeIdAndUserId(id, userId);
         if (practiceRecordMapper.deleteByIdAndUserId(id, userId) == 0) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "Practice record not found");
         }

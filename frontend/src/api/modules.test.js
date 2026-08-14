@@ -116,6 +116,7 @@ describe('practice API routes', () => {
       practiceId: 12,
       targetChar: '永',
       targetStyleId: 'zhao_mengfu_kaishu',
+      courseId: 'ouyang_xun_regular_100_beta',
       referenceId: 'ref_yong_001',
       canvasWidth: 1024,
       canvasHeight: 1024,
@@ -131,6 +132,7 @@ describe('practice API routes', () => {
     expect(capturedConfig.data.get('practice_id')).toBe('12')
     expect(capturedConfig.data.get('target_char')).toBe('永')
     expect(capturedConfig.data.get('target_style_id')).toBe('zhao_mengfu_kaishu')
+    expect(capturedConfig.data.get('course_id')).toBe('ouyang_xun_regular_100_beta')
     expect(capturedConfig.data.get('reference_id')).toBe('ref_yong_001')
     expect(capturedConfig.data.get('canvas_width')).toBe('1024')
     expect(capturedConfig.data.get('canvas_height')).toBe('1024')

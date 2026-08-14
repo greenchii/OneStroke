@@ -30,13 +30,21 @@ const http = axios.create({
   timeout: 10000,
 })
 
-http.interceptors.request.use((config) => {
+export const rawHttp = axios.create({
+  baseURL: '/api',
+  timeout: 30000,
+})
+
+function attachToken(config) {
   const token = localStorage.getItem('onestroke_token')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
-})
+}
+
+http.interceptors.request.use(attachToken)
+rawHttp.interceptors.request.use(attachToken)
 
 http.interceptors.response.use(unwrapResponse, (error) => {
   if (error.response?.status === 401) {
