@@ -1,0 +1,102 @@
+name: Deploy production
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: onestroke-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: production
+
+    steps:
+      - name: Require main branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "Production deployments must run from main." >&2
+          exit 1
+
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Test and package backend
+        working-directory: backend
+        run: mvn -B verify
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Test frontend
+        working-directory: frontend
+        run: npm test
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Test deployment tooling
+        run: |
+          python -m unittest discover -s scripts/tests -v
+          python -m py_compile scripts/deploy_onestroke.py
+          bash -n scripts/install-production-deployer.sh
+
+      - name: Prepare immutable release
+        run: |
+          set -Eeuo pipefail
+          mkdir release
+          mapfile -t jars < <(find backend/target -maxdepth 1 -type f -name 'onestroke-backend-*.jar' ! -name '*.original')
+          [[ ${#jars[@]} -eq 1 ]]
+          cp "${jars[0]}" release/onestroke-backend.jar
+          tar -C frontend/dist -czf release/frontend-dist.tar.gz .
+          (cd release && sha256sum onestroke-backend.jar frontend-dist.tar.gz > SHA256SUMS)
+
+      - name: Configure deployment SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.ONESTROKE_DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.ONESTROKE_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -Eeuo pipefail
+          [[ -n "${DEPLOY_SSH_KEY}" ]]
+          [[ -n "${DEPLOY_KNOWN_HOSTS}" ]]
+          install -m 0700 -d ~/.ssh
+          printf '%s\n' "${DEPLOY_SSH_KEY}" > ~/.ssh/id_ed25519
+          chmod 0600 ~/.ssh/id_ed25519
+          printf '%s\n' "${DEPLOY_KNOWN_HOSTS}" > ~/.ssh/known_hosts
+          chmod 0644 ~/.ssh/known_hosts
+
+      - name: Upload and activate release
+        env:
+          DEPLOY_HOST: ${{ secrets.ONESTROKE_DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.ONESTROKE_DEPLOY_USER }}
+        run: |
+          set -Eeuo pipefail
+          [[ -n "${DEPLOY_HOST}" ]]
+          [[ -n "${DEPLOY_USER}" ]]
+          remote="${DEPLOY_USER}@${DEPLOY_HOST}"
+          release_dir="/home/${DEPLOY_USER}/onestroke-releases/${GITHUB_SHA}"
+          ssh -o BatchMode=yes "${remote}" "install -d -m 0750 '${release_dir}'"
+          scp -o BatchMode=yes release/* "${remote}:${release_dir}/"
+          ssh -o BatchMode=yes "${remote}" "sudo /usr/local/sbin/deploy-onestroke '${GITHUB_SHA}'"
