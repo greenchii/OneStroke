@@ -4,9 +4,11 @@ import com.onestroke.onestroke.common.ApiResponse;
 import com.onestroke.onestroke.security.SecurityUtils;
 import com.onestroke.onestroke.service.PracticeEvaluationService;
 import com.onestroke.onestroke.vo.PracticeEvaluationCreateVo;
+import com.onestroke.onestroke.vo.PracticeEvaluationAssetVo;
 import com.onestroke.onestroke.vo.PracticeEvaluationVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,6 +33,7 @@ public class PracticeEvaluationController {
             @RequestParam("practice_id") String practiceId,
             @RequestParam("target_char") String targetChar,
             @RequestParam("target_style_id") String targetStyleId,
+            @RequestParam(required = false, name = "course_id") String courseId,
             @RequestParam(required = false, name = "reference_id") String referenceId,
             @RequestParam("canvas_width") Integer canvasWidth,
             @RequestParam("canvas_height") Integer canvasHeight,
@@ -41,6 +44,7 @@ public class PracticeEvaluationController {
                 practiceId,
                 targetChar,
                 targetStyleId,
+                courseId,
                 referenceId,
                 canvasWidth,
                 canvasHeight,
@@ -52,5 +56,18 @@ public class PracticeEvaluationController {
     @GetMapping("/{taskId}")
     public ApiResponse<PracticeEvaluationVo> getEvaluation(@PathVariable String taskId) {
         return ApiResponse.ok(practiceEvaluationService.getEvaluation(SecurityUtils.currentUserId(), taskId));
+    }
+
+    @GetMapping("/{taskId}/assets/{assetName}")
+    public ResponseEntity<byte[]> getEvaluationAsset(
+            @PathVariable String taskId,
+            @PathVariable String assetName) {
+        PracticeEvaluationAssetVo asset = practiceEvaluationService.getEvaluationAsset(
+                SecurityUtils.currentUserId(),
+                taskId,
+                assetName);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_TYPE, asset.contentType())
+                .body(asset.body());
     }
 }

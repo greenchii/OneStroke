@@ -9,10 +9,12 @@ import {
   createPracticeRecord,
   getPracticeEvaluation,
   getPracticeTips,
+  openPracticeEvaluationAsset,
   updatePracticeRecord,
   uploadPracticeImage,
 } from '../../api/practice'
 import { savePracticeSession } from './practiceSave'
+import { resolvePracticeLesson } from './practiceLesson'
 import {
   buildPracticeEvaluationAnnotationMarkers,
   buildPracticeEvaluationPayload,
@@ -30,8 +32,12 @@ const route = useRoute()
 const lessons = ref([])
 const practiceTips = ref([])
 const colors = ['#241f36', '#ee3f4d', '#18bfa5', '#8f63f4']
-const lesson = computed(() => lessons.value.find((item) => item.id === Number(route.params.lessonId)) || lessons.value[0] || {
-  id: Number(route.params.lessonId), title: '练习加载中', glyph: '永', courseId: 1,
+const lesson = computed(() => resolvePracticeLesson(lessons.value, route.params.lessonId) || {
+  id: Number(route.params.lessonId),
+  title: '未找到该练习',
+  lessonLabel: '课程信息不可用',
+  glyph: '',
+  calligrapherLabel: '课程字帖',
 })
 const canvasRef = ref(null)
 const ctx = ref(null)
@@ -52,18 +58,12 @@ const currentStroke = ref(null)
 const strokeStartTime = ref(0)
 let evaluationPollTimer = null
 
-const aiStatusLabel = computed(() => {
-  if (aiStatus.value === 'analyzing') return 'AI 分析中'
-  if (aiStatus.value === 'succeeded') return 'AI 分析完成'
-  if (aiStatus.value === 'failed') return 'AI 分析失败'
-  return '保存练字后分析'
-})
-
 const aiPresentation = computed(() => buildPracticeEvaluationPresentation(aiResult.value))
 const maskAssets = computed(() => aiPresentation.value.showSegmentation ? aiResult.value?.result?.mask_assets || {} : {})
 const overlayUrl = computed(() => aiPresentation.value.showSegmentation ? aiResult.value?.result?.overlay_url || '' : '')
+const alignmentOverlayUrl = computed(() => aiPresentation.value.showSegmentation ? aiResult.value?.result?.alignment_overlay_url || '' : '')
 const feedbackList = computed(() => aiPresentation.value.hasFeedback ? aiPresentation.value.feedback : [])
-const hasAnalysisVisual = computed(() => Boolean(overlayUrl.value || Object.keys(maskAssets.value).length))
+const hasAnalysisVisual = computed(() => Boolean(overlayUrl.value || alignmentOverlayUrl.value || Object.keys(maskAssets.value).length))
 const annotationMarkers = computed(() => buildPracticeEvaluationAnnotationMarkers(aiResult.value, {
   width: canvasRef.value?.width || 1024,
   height: canvasRef.value?.height || 1024,
@@ -195,6 +195,24 @@ async function retryEvaluation() {
   }
 }
 
+async function openOverlayAsset() {
+  if (!overlayUrl.value) return
+  try {
+    await openPracticeEvaluationAsset(overlayUrl.value)
+  } catch (error) {
+    ElMessage.error(error.message || '叠加标注打开失败')
+  }
+}
+
+async function openAlignmentOverlayAsset() {
+  if (!alignmentOverlayUrl.value) return
+  try {
+    await openPracticeEvaluationAsset(alignmentOverlayUrl.value)
+  } catch (error) {
+    ElMessage.error(error.message || '对齐叠图打开失败')
+  }
+}
+
 async function savePractice() {
   if (saving.value) return
   saving.value = true
@@ -266,7 +284,7 @@ onBeforeUnmount(() => {
     <div class="practice-page">
     <aside class="reference-panel">
       <h2>字帖参考</h2>
-      <p class="muted">颜真卿楷书 · 第5课</p>
+      <p class="muted">{{ lesson.calligrapherLabel || '课程字帖' }} · {{ lesson.lessonLabel || lesson.title }}</p>
       <div class="divider"></div>
       <strong>当前练习字: {{ lesson.glyph }}</strong>
       <div class="reference-glyph">{{ lesson.glyph }}</div>
@@ -319,10 +337,20 @@ onBeforeUnmount(() => {
           @pointerleave="stopDraw"
         ></canvas>
       </div>
-      <div class="ai-panel">
+    </section>
+    <aside class="ai-panel">
         <div class="ai-panel-head">
           <h3>AI 保存后分析</h3>
-          <span class="ai-status" :class="aiStatus">{{ aiStatusLabel }}</span>
+          <div class="ai-panel-summary">
+            <div
+              v-if="aiPresentation.structureScoreLabel"
+              class="score-highlight"
+              :class="`score-highlight--${aiPresentation.structureScoreTone}`"
+            >
+              <span>参考结构匹配度</span>
+              <strong>{{ aiPresentation.structureScoreLabel }}</strong>
+            </div>
+          </div>
         </div>
         <p v-if="aiStatus === 'idle'">保存练字后，系统会创建 AI 分析任务并展示标注结果。</p>
         <p v-else-if="aiStatus === 'analyzing'">AI 分析中，请稍候。练习记录已保存，可以继续修改后再次保存。</p>
@@ -331,9 +359,14 @@ onBeforeUnmount(() => {
           <div v-if="aiStatus === 'succeeded'" class="analysis-meta">
             <span>{{ aiPresentation.modelVersionLabel }}</span>
             <span>{{ aiPresentation.schemaVersionLabel }}</span>
+            <span v-if="aiPresentation.feedbackSource === 'deterministic'">规则反馈</span>
+            <span v-else-if="aiPresentation.feedbackSource === 'llm'">AI 润色反馈</span>
           </div>
-          <p v-else>AI 分析完成，已生成本次练习的标注结果。</p>
-          <a v-if="overlayUrl" class="analysis-link" :href="overlayUrl" target="_blank" rel="noreferrer">查看叠加标注</a>
+          <p v-else>已生成本次练习的标注结果。</p>
+          <div class="analysis-actions">
+            <button v-if="overlayUrl" class="analysis-link" type="button" @click="openOverlayAsset">查看分割叠图</button>
+            <button v-if="alignmentOverlayUrl" class="analysis-link" type="button" @click="openAlignmentOverlayAsset">查看对齐叠图</button>
+          </div>
           <div v-if="annotationMarkers.length" class="annotation-preview">
             <div class="annotation-preview__canvas">
               <div
@@ -358,7 +391,11 @@ onBeforeUnmount(() => {
             >{{ name }}</a>
           </div>
           <ul v-if="feedbackList.length" class="feedback-list">
-            <li v-for="item in feedbackList" :key="item.type || item.message">{{ item.message }}</li>
+            <li v-for="item in feedbackList" :key="item.title || item.type || item.message">
+              <strong v-if="item.title">{{ item.title }}</strong>
+              <span>{{ item.message }}</span>
+              <em v-if="item.action">{{ item.action }}</em>
+            </li>
           </ul>
           <p v-else class="analysis-empty">{{ aiPresentation.feedbackEmptyText }}</p>
           <p v-if="!aiPresentation.showScores" class="analysis-empty">v1 暂无可靠评分，已隐藏评分模块。</p>
@@ -368,12 +405,7 @@ onBeforeUnmount(() => {
           <p>{{ aiError || 'AI 分析失败，可重新分析。练习记录已保存。' }}</p>
           <button class="retry-button" @click="retryEvaluation">重新分析</button>
         </template>
-      </div>
-      <div class="ai-panel legacy-ai-panel" aria-hidden="true">
-        <h3>AI实时批改</h3>
-        <p>您的“{{ lesson.glyph }}”字写得不错！建议注意：横画保持平稳，竖钩收笔更果断。</p>
-      </div>
-    </section>
+    </aside>
     </div>
   </div>
 </template>
@@ -418,12 +450,14 @@ onBeforeUnmount(() => {
 
 .practice-page {
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 280px minmax(620px, 1fr) 360px;
   gap: 24px;
+  align-items: stretch;
 }
 
 .reference-panel {
   padding: 4px 6px;
+  min-height: 100%;
 }
 
 .reference-panel h2,
@@ -434,7 +468,7 @@ onBeforeUnmount(() => {
 
 .divider {
   height: 1px;
-  margin: 70px 0 18px;
+  margin: 48px 0 18px;
   background: var(--line);
 }
 
@@ -471,7 +505,7 @@ onBeforeUnmount(() => {
 }
 
 .writing-panel {
-  max-width: 760px;
+  min-width: 0;
 }
 
 .practice-header {
@@ -560,8 +594,9 @@ onBeforeUnmount(() => {
 
 .canvas-wrap {
   position: relative;
-  height: 484px;
-  margin: 22px auto 12px;
+  width: min(100%, 72vh, 860px);
+  aspect-ratio: 1 / 1;
+  margin: 22px auto 0;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: #fff;
@@ -595,7 +630,7 @@ canvas {
 }
 
 .ai-panel {
-  min-height: 130px;
+  min-height: 0;
   padding: 18px;
   border-radius: 16px;
   background: var(--primary-soft);
@@ -606,13 +641,9 @@ canvas {
   color: var(--primary);
 }
 
-.legacy-ai-panel {
-  display: none;
-}
-
 .ai-panel-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 10px;
@@ -622,28 +653,12 @@ canvas {
   margin: 0;
 }
 
-.ai-status {
-  padding: 5px 10px;
-  border-radius: 999px;
-  color: var(--primary);
-  background: #fff;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.ai-status.analyzing {
-  color: #5c7cfa;
-  background: #edf2ff;
-}
-
-.ai-status.succeeded {
-  color: var(--green);
-  background: #def8ed;
-}
-
-.ai-status.failed {
-  color: #d9480f;
-  background: #fff0e6;
+.ai-panel-summary {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
 }
 
 .analysis-link,
@@ -658,11 +673,78 @@ canvas {
   font-weight: 700;
 }
 
+.analysis-link {
+  border: 0;
+  cursor: pointer;
+}
+
+.analysis-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .analysis-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin: 10px 0;
+}
+
+.score-highlight {
+  min-width: 170px;
+  min-height: 44px;
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid rgba(143, 99, 244, 0.28);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 20px rgba(143, 99, 244, 0.14);
+}
+
+.score-highlight span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.score-highlight strong {
+  color: var(--primary);
+  font-size: 28px;
+  line-height: 1;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.score-highlight--danger {
+  border-color: rgba(238, 63, 77, 0.32);
+  box-shadow: 0 8px 20px rgba(238, 63, 77, 0.14);
+}
+
+.score-highlight--danger strong {
+  color: #ee3f4d;
+}
+
+.score-highlight--warning {
+  border-color: rgba(245, 159, 0, 0.34);
+  box-shadow: 0 8px 20px rgba(245, 159, 0, 0.14);
+}
+
+.score-highlight--warning strong {
+  color: #f59f00;
+}
+
+.score-highlight--success {
+  border-color: rgba(24, 191, 165, 0.32);
+  box-shadow: 0 8px 20px rgba(24, 191, 165, 0.14);
+}
+
+.score-highlight--success strong {
+  color: var(--green);
 }
 
 .analysis-meta span,
@@ -751,6 +833,27 @@ canvas {
 .feedback-list {
   margin: 12px 0 0;
   padding-left: 18px;
+}
+
+.feedback-list li {
+  margin-bottom: 10px;
+}
+
+.feedback-list strong,
+.feedback-list span,
+.feedback-list em {
+  display: block;
+}
+
+.feedback-list strong {
+  margin-bottom: 2px;
+  color: var(--text);
+}
+
+.feedback-list em {
+  margin-top: 2px;
+  color: var(--muted);
+  font-style: normal;
 }
 
 .retry-button {

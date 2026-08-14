@@ -16,7 +16,7 @@ export const courses = [
 export const lessons = [
   { id: 101, courseId: 1, title: '第1课 执笔姿势与基本站姿', duration: 8, status: '已完成', glyph: '一' },
   { id: 102, courseId: 1, title: '第2课 横折撇捺基本笔画', duration: 12, status: '已完成', glyph: '人' },
-  { id: 103, courseId: 1, title: '第3课 偏旁部首一', duration: 15, status: '学习中', glyph: '永' },
+  { id: 103, courseId: 1, title: '第3课 偏旁部首一', duration: 15, status: '学习中', glyph: '亮', targetStyleId: 'ouyang_xun_regular_calli_tongji_beta', modelCourseId: 'ouyang_xun_regular_100_beta' },
   { id: 104, courseId: 1, title: '第4课 结构与重心', duration: 14, status: '未开始', glyph: '中' },
 ]
 

@@ -1,4 +1,4 @@
-import http from './http'
+import http, { rawHttp } from './http'
 
 export function listPracticeRecords() {
   return http.get('/practice/records')
@@ -32,6 +32,9 @@ export function createPracticeEvaluation(payload) {
   formData.append('practice_id', String(payload.practiceId))
   formData.append('target_char', payload.targetChar)
   formData.append('target_style_id', payload.targetStyleId)
+  if (payload.courseId) {
+    formData.append('course_id', payload.courseId)
+  }
   if (payload.referenceId) {
     formData.append('reference_id', payload.referenceId)
   }
@@ -45,4 +48,13 @@ export function createPracticeEvaluation(payload) {
 
 export function getPracticeEvaluation(taskId) {
   return http.get(`/v1/practice-evaluations/${taskId}`)
+}
+
+export async function openPracticeEvaluationAsset(url) {
+  const response = await rawHttp.get(url.replace(/^\/api\//, '/'), {
+    responseType: 'blob',
+  })
+  const objectUrl = URL.createObjectURL(response.data)
+  window.open(objectUrl, '_blank', 'noopener,noreferrer')
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000)
 }
