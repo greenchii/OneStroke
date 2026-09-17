@@ -35,6 +35,9 @@
               "    pm.expect(json.data).to.have.property(\"user\");",
               "});",
               "if (json && json.code === 0 && json.data && json.data.token) {",
+              "    if (pm.environment && pm.environment.name) {",
+              "        pm.environment.set(\"token\", json.data.token);",
+              "    }",
               "    pm.collectionVariables.set(\"token\", json.data.token);",
               "}"
             ]
@@ -106,6 +109,9 @@
               "    pm.expect(json.data).to.have.property(\"user\");",
               "});",
               "if (json && json.code === 0 && json.data && json.data.token) {",
+              "    if (pm.environment && pm.environment.name) {",
+              "        pm.environment.set(\"token\", json.data.token);",
+              "    }",
               "    pm.collectionVariables.set(\"token\", json.data.token);",
               "}"
             ]
@@ -372,7 +378,7 @@
     },
     {
       "key": "account",
-      "value": "demo",
+      "value": "13800000000",
       "type": "string"
     },
     {

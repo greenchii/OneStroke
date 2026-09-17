@@ -5,7 +5,7 @@
         n.id,
         n.actor_user_id,
         actor.name as actor_name,
-        null as actor_avatar_text,
+        actor.avatar_text as actor_avatar_text,
         n.type,
         n.title,
         n.read_flag as `read`,
