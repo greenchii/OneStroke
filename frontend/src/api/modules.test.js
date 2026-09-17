@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import http from './http'
+import http, { rawHttp } from './http'
 import { getMe, login, register } from './auth'
 import { checkin, getCheckinStats, getTodayCheckin } from './checkin'
-import { getCourseDetail, listCourses, listLessons } from './course'
+import { getCalligraphyCourseDetail, getCourseDetail, listCalligraphyCourses, listCourses, listLessons } from './course'
 import {
   createPracticeRecord,
   createPracticeEvaluation,
@@ -10,6 +10,7 @@ import {
   getPracticeTips,
   getPracticeEvaluation,
   listPracticeRecords,
+  openPracticeEvaluationAsset,
   uploadPracticeImage,
   updatePracticeRecord,
 } from './practice'
@@ -39,6 +40,10 @@ function requestBody() {
 beforeEach(() => {
   capturedConfig = undefined
   http.defaults.adapter = responseFor
+  rawHttp.defaults.adapter = responseFor
+  globalThis.URL.createObjectURL = () => 'blob:practice-asset'
+  globalThis.URL.revokeObjectURL = () => {}
+  globalThis.window = { open: () => null }
   globalThis.localStorage = {
     getItem: () => null,
     removeItem: () => {},
@@ -71,6 +76,12 @@ describe('course API routes', () => {
 
     await listLessons(3)
     expect(capturedConfig).toMatchObject({ method: 'get', url: '/courses/3/lessons' })
+
+    await listCalligraphyCourses()
+    expect(capturedConfig).toMatchObject({ method: 'get', url: '/calligraphy/courses' })
+
+    await getCalligraphyCourseDetail('ouyang_xun_regular_100_beta')
+    expect(capturedConfig).toMatchObject({ method: 'get', url: '/calligraphy/courses/ouyang_xun_regular_100_beta' })
   })
 })
 
@@ -117,7 +128,6 @@ describe('practice API routes', () => {
       targetChar: '永',
       targetStyleId: 'zhao_mengfu_kaishu',
       courseId: 'ouyang_xun_regular_100_beta',
-      referenceId: 'ref_yong_001',
       canvasWidth: 1024,
       canvasHeight: 1024,
       strokesJson: '{"strokes":[]}',
@@ -133,7 +143,7 @@ describe('practice API routes', () => {
     expect(capturedConfig.data.get('target_char')).toBe('永')
     expect(capturedConfig.data.get('target_style_id')).toBe('zhao_mengfu_kaishu')
     expect(capturedConfig.data.get('course_id')).toBe('ouyang_xun_regular_100_beta')
-    expect(capturedConfig.data.get('reference_id')).toBe('ref_yong_001')
+    expect(capturedConfig.data.has('reference_id')).toBe(false)
     expect(capturedConfig.data.get('canvas_width')).toBe('1024')
     expect(capturedConfig.data.get('canvas_height')).toBe('1024')
     expect(capturedConfig.data.get('strokes_json')).toBe('{"strokes":[]}')
@@ -142,6 +152,17 @@ describe('practice API routes', () => {
     expect(capturedConfig).toMatchObject({
       method: 'get',
       url: '/v1/practice-evaluations/eval_20260723_000001',
+    })
+  })
+
+  it('opens stored analysis uploads without adding the api prefix', async () => {
+    await openPracticeEvaluationAsset('/uploads/analysis/overlay.png')
+
+    expect(capturedConfig).toMatchObject({
+      method: 'get',
+      url: '/uploads/analysis/overlay.png',
+      baseURL: '',
+      responseType: 'blob',
     })
   })
 })

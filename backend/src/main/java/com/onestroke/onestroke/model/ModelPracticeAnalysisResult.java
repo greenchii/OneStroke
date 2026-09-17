@@ -21,12 +21,37 @@ public record ModelPracticeAnalysisResult(
         Map<String, Object> capabilities,
         @JsonProperty("overlay_url") String overlayUrl,
         @JsonProperty("alignment_overlay_url") String alignmentOverlayUrl,
-        @JsonIgnore Map<String, Object> extensions
+        @JsonIgnore Map<String, Object> extensions,
+        @JsonIgnore String rawJson
 ) {
     public ModelPracticeAnalysisResult {
         if (extensions == null) {
             extensions = new LinkedHashMap<>();
         }
+    }
+
+    public ModelPracticeAnalysisResult(
+            String taskId,
+            String practiceId,
+            String status,
+            Integer schemaVersion,
+            String modelVersion,
+            Map<String, Object> course,
+            Map<String, Object> reference,
+            Map<String, Object> scores,
+            List<Map<String, Object>> feedback,
+            Map<String, Object> capabilities,
+            String overlayUrl,
+            String alignmentOverlayUrl,
+            Map<String, Object> extensions) {
+        this(taskId, practiceId, status, schemaVersion, modelVersion, course, reference, scores,
+                feedback, capabilities, overlayUrl, alignmentOverlayUrl, extensions, null);
+    }
+
+    public ModelPracticeAnalysisResult withRawJson(String value) {
+        return new ModelPracticeAnalysisResult(taskId, practiceId, status, schemaVersion, modelVersion,
+                course, reference, scores, feedback, capabilities, overlayUrl, alignmentOverlayUrl,
+                extensions, value);
     }
 
     @JsonAnyGetter

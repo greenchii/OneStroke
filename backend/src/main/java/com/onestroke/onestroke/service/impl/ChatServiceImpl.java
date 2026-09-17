@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -112,13 +113,6 @@ public class ChatServiceImpl implements ChatService {
         validateMessage(request);
 
         String clientMessageId = normalizeNullable(request.getClientMessageId());
-        if (clientMessageId != null) {
-            ChatMessage existing = chatMapper.findMessageByClientId(userId, clientMessageId);
-            if (existing != null) {
-                return toVo(existing, userId);
-            }
-        }
-
         ChatMessage message = new ChatMessage();
         message.setConversationId(conversationId);
         message.setSenderId(userId);
@@ -127,6 +121,13 @@ public class ChatServiceImpl implements ChatService {
         message.setContent("text".equals(request.getType()) ? request.getContent().trim() : null);
         message.setImage("image".equals(request.getType()) ? request.getImage().trim() : null);
         message.setSentAt(LocalDateTime.now());
+        if (clientMessageId != null) {
+            ChatMessage existing = chatMapper.findMessageByClientId(userId, clientMessageId);
+            if (existing != null) {
+                return idempotentResult(existing, message, userId);
+            }
+        }
+
         try {
             chatMapper.insertMessage(message);
         } catch (DuplicateKeyException exception) {
@@ -134,7 +135,7 @@ public class ChatServiceImpl implements ChatService {
                     ? null
                     : chatMapper.findMessageByClientIdForUpdate(userId, clientMessageId);
             if (winner != null) {
-                return toVo(winner, userId);
+                return idempotentResult(winner, message, userId);
             }
             throw new BusinessException(ErrorCode.CONFLICT, "Message idempotency conflict");
         }
@@ -150,6 +151,18 @@ public class ChatServiceImpl implements ChatService {
                             chatMapper.countUnread(conversationId, memberId))));
         }
         return messageVo;
+    }
+
+    private ChatMessageVo idempotentResult(ChatMessage existing, ChatMessage requested, Long userId) {
+        if (!Objects.equals(existing.getConversationId(), requested.getConversationId())
+                || !Objects.equals(existing.getType(), requested.getType())
+                || !Objects.equals(existing.getContent(), requested.getContent())
+                || !Objects.equals(existing.getImage(), requested.getImage())) {
+            throw new BusinessException(
+                    ErrorCode.CONFLICT,
+                    "Client message id already used with different payload");
+        }
+        return toVo(existing, userId);
     }
 
     @Override

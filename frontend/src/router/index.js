@@ -15,6 +15,7 @@ const routes = [
       { path: 'courses/:id/reviews', name: 'course-reviews', component: () => import('../views/course/CourseReviewsView.vue') },
       { path: 'courses/:id', name: 'course-detail', component: () => import('../views/course/CourseDetailView.vue') },
       { path: 'video/:lessonId', name: 'video', component: () => import('../views/course/VideoLessonView.vue') },
+      { path: 'practice/course/:courseId/:targetChar', name: 'course-practice', component: () => import('../views/practice/PracticeView.vue') },
       { path: 'practice/:lessonId', name: 'practice', component: () => import('../views/practice/PracticeView.vue') },
       { path: 'notebook', name: 'notebook', component: () => import('../views/notebook/NotebookView.vue') },
       { path: 'works', name: 'works', component: () => import('../views/work/WorksView.vue') },

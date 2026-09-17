@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft, Check, EditPen, Delete, RefreshLeft, Grid, View } from '@element-plus/icons-vue'
-import { listCourses, listLessons } from '../../api/course'
+import { getCalligraphyCourseDetail, listCourses, listLessons } from '../../api/course'
 import {
   createPracticeEvaluation,
   createPracticeRecord,
@@ -19,26 +19,35 @@ import {
   buildPracticeEvaluationAnnotationMarkers,
   buildPracticeEvaluationPayload,
   buildPracticeEvaluationPresentation,
+  buildPracticeEvaluationProgress,
   buildPracticeRecordContext,
   buildStrokePoint,
-  canvasToWhitePngFile,
+  endStrokeCapture,
+  enforcePracticeImageLimit,
   getPracticeEvaluationErrorAction,
-  isPracticeEvaluationPending,
-  normalizePracticeEvaluation,
   serializeStrokeGroups,
+  strokesToWhiteDarkPngFile,
 } from './practiceEvaluation'
+import { createPracticeEvaluationMonitor } from './practiceEvaluationMonitor'
+import { streamPracticeEvaluation } from './practiceEvaluationStream'
 
 const route = useRoute()
 const lessons = ref([])
+const courseCharacters = ref([])
 const practiceTips = ref([])
 const colors = ['#241f36', '#ee3f4d', '#18bfa5', '#8f63f4']
 const lesson = computed(() => resolvePracticeLesson(lessons.value, route.params.lessonId) || {
-  id: Number(route.params.lessonId),
+  id: route.params.lessonId || `${route.params.courseId}:${route.params.targetChar}`,
   title: '未找到该练习',
   lessonLabel: '课程信息不可用',
   glyph: '',
   calligrapherLabel: '课程字帖',
 })
+const courseModeLesson = computed(() => {
+  if (!route.params.courseId || !route.params.targetChar) return null
+  return courseCharacters.value.find((item) => item.glyph === route.params.targetChar) || null
+})
+const activeLesson = computed(() => courseModeLesson.value || lesson.value)
 const canvasRef = ref(null)
 const ctx = ref(null)
 const drawing = ref(false)
@@ -56,9 +65,10 @@ const aiError = ref('')
 const strokeGroups = ref([])
 const currentStroke = ref(null)
 const strokeStartTime = ref(0)
-let evaluationPollTimer = null
+let evaluationMonitor = null
 
 const aiPresentation = computed(() => buildPracticeEvaluationPresentation(aiResult.value))
+const aiProgress = computed(() => buildPracticeEvaluationProgress(aiResult.value))
 const maskAssets = computed(() => aiPresentation.value.showSegmentation ? aiResult.value?.result?.mask_assets || {} : {})
 const overlayUrl = computed(() => aiPresentation.value.showSegmentation ? aiResult.value?.result?.overlay_url || '' : '')
 const alignmentOverlayUrl = computed(() => aiPresentation.value.showSegmentation ? aiResult.value?.result?.alignment_overlay_url || '' : '')
@@ -97,92 +107,94 @@ function draw(event) {
 }
 
 function stopDraw() {
-  if (drawing.value && currentStroke.value?.length) {
-    strokeGroups.value.push(currentStroke.value)
-  }
-  currentStroke.value = null
-  drawing.value = false
+  const next = endStrokeCapture(
+    strokeGroups.value,
+    drawing.value ? currentStroke.value : null,
+  )
+  strokeGroups.value = next.strokeGroups
+  currentStroke.value = next.currentStroke
+  drawing.value = next.drawing
+}
+
+function cancelDraw() {
+  const next = endStrokeCapture(strokeGroups.value, currentStroke.value, { cancelled: true })
+  strokeGroups.value = next.strokeGroups
+  currentStroke.value = next.currentStroke
+  drawing.value = next.drawing
 }
 
 function clearCanvas() {
   ctx.value.clearRect(0, 0, canvasRef.value.width, canvasRef.value.height)
-  strokeGroups.value = []
-  currentStroke.value = null
+  const next = endStrokeCapture([], null, { cancelled: true })
+  strokeGroups.value = next.strokeGroups
+  currentStroke.value = next.currentStroke
+  drawing.value = next.drawing
 }
 
 function canvasToPngFile() {
-  return canvasToWhitePngFile(canvasRef.value, `practice-${lesson.value.id}.png`)
+  return strokesToWhiteDarkPngFile(canvasRef.value, strokeGroups.value, `practice-${activeLesson.value.id}.png`)
+    .then((file) => enforcePracticeImageLimit(file))
 }
 
-function clearEvaluationPoll() {
-  if (evaluationPollTimer) {
-    clearTimeout(evaluationPollTimer)
-    evaluationPollTimer = null
+function stopEvaluationMonitor() {
+  evaluationMonitor?.stop()
+  evaluationMonitor = null
+}
+
+function applyEvaluation(evaluation) {
+  aiResult.value = evaluation
+  if (evaluation.status === 'succeeded') {
+    aiStatus.value = 'succeeded'
+    aiError.value = ''
+    return
   }
+  if (evaluation.status === 'failed') {
+    aiStatus.value = 'failed'
+    aiError.value = evaluation.error_message || 'AI 分析失败，可重新分析'
+    return
+  }
+  aiStatus.value = 'analyzing'
 }
 
 function evaluationPayload(imageFile, recordId) {
   return buildPracticeEvaluationPayload({
     image: imageFile,
     recordId,
-    lesson: lesson.value,
+    lesson: activeLesson.value,
     canvas: canvasRef.value,
     strokesJson: strokesJson.value,
   })
 }
 
-function applyEvaluationError(error, taskId = aiTaskId.value) {
+function applyEvaluationError(error) {
   const action = getPracticeEvaluationErrorAction(error)
   aiStatus.value = action.status
   aiError.value = action.message
 
   if (action.stopPolling) {
-    clearEvaluationPoll()
-  }
-  if (action.retryAfterMs && taskId) {
-    pollEvaluation(taskId, action.retryAfterMs)
+    stopEvaluationMonitor()
   }
 }
 
 async function startEvaluation(imageFile, recordId) {
-  clearEvaluationPoll()
+  stopEvaluationMonitor()
   aiStatus.value = 'analyzing'
   aiError.value = ''
   aiResult.value = null
   try {
     const task = await createPracticeEvaluation(evaluationPayload(imageFile, recordId))
     aiTaskId.value = task.task_id
-    pollEvaluation(task.task_id, task.poll_after_ms || 1000)
+    evaluationMonitor = createPracticeEvaluationMonitor({
+      taskId: task.task_id,
+      stream: streamPracticeEvaluation,
+      getLatest: getPracticeEvaluation,
+      onEvaluation: applyEvaluation,
+      onError: applyEvaluationError,
+    })
+    void evaluationMonitor.start()
   } catch (error) {
     applyEvaluationError(error)
   }
-}
-
-function pollEvaluation(taskId, delay = 1000) {
-  clearEvaluationPoll()
-  evaluationPollTimer = setTimeout(async () => {
-    try {
-      const evaluation = normalizePracticeEvaluation(await getPracticeEvaluation(taskId))
-      aiResult.value = evaluation
-      if (evaluation.status === 'succeeded') {
-        aiStatus.value = 'succeeded'
-        clearEvaluationPoll()
-        return
-      }
-      if (evaluation.status === 'failed') {
-        aiStatus.value = 'failed'
-        aiError.value = evaluation.error_message || 'AI 分析失败，可重新分析'
-        clearEvaluationPoll()
-        return
-      }
-      if (isPracticeEvaluationPending(evaluation)) {
-        aiStatus.value = 'analyzing'
-        pollEvaluation(taskId, 1500)
-      }
-    } catch (error) {
-      applyEvaluationError(error, taskId)
-    }
-  }, delay)
 }
 
 async function retryEvaluation() {
@@ -219,16 +231,16 @@ async function savePractice() {
   try {
     const imageFile = await canvasToPngFile()
     const uploaded = await uploadPracticeImage(imageFile)
-    const feedback = `“${lesson.value.glyph}”字整体结构较稳，建议横画保持平稳，竖钩收笔更果断。`
+    const feedback = `“${activeLesson.value.glyph}”字整体结构较稳，建议横画保持平稳，竖钩收笔更果断。`
     const payload = {
-      title: `${lesson.value.glyph}字练习`,
+      title: `${activeLesson.value.glyph}字练习`,
       date: new Date().toLocaleDateString('zh-CN'),
-      course: lesson.value.title,
+      course: activeLesson.value.title,
       image: uploaded.url,
-      summary: `完成“${lesson.value.glyph}”字临摹练习。`,
+      summary: `完成“${activeLesson.value.glyph}”字临摹练习。`,
       teacherComment: feedback,
       ...buildPracticeRecordContext({
-        lesson: lesson.value,
+        lesson: activeLesson.value,
         canvas: canvasRef.value,
         strokesJson: strokesJson.value,
       }),
@@ -258,17 +270,34 @@ onMounted(async () => {
   ctx.value.scale(window.devicePixelRatio, window.devicePixelRatio)
 
   try {
-    const [courses, tips] = await Promise.all([listCourses(), getPracticeTips()])
-    const lessonGroups = await Promise.all(courses.map((course) => listLessons(course.id)))
-    lessons.value = lessonGroups.flat()
-    practiceTips.value = tips
+    const tipsPromise = getPracticeTips()
+    if (route.params.courseId) {
+      const detail = await getCalligraphyCourseDetail(route.params.courseId)
+      courseCharacters.value = (detail.characters || []).map((item, index) => ({
+        id: `${detail.course_id}:${item.target_char}`,
+        title: `${detail.display_name} · ${item.target_char}`,
+        lessonLabel: `第 ${index + 1} 字`,
+        glyph: item.target_char,
+        calligrapherLabel: detail.display_name,
+        targetStyleId: detail.style_id,
+        modelCourseId: detail.course_id,
+      }))
+      if (!courseCharacters.value.some((item) => item.glyph === route.params.targetChar)) {
+        ElMessage.error('当前字不属于该课程，已禁止练习')
+      }
+    } else {
+      const courses = await listCourses()
+      const lessonGroups = await Promise.all(courses.map((course) => listLessons(course.id)))
+      lessons.value = lessonGroups.flat()
+    }
+    practiceTips.value = await tipsPromise
   } catch (error) {
     ElMessage.error(error.message)
   }
 })
 
 onBeforeUnmount(() => {
-  clearEvaluationPoll()
+  stopEvaluationMonitor()
 })
 </script>
 
@@ -284,10 +313,10 @@ onBeforeUnmount(() => {
     <div class="practice-page">
     <aside class="reference-panel">
       <h2>字帖参考</h2>
-      <p class="muted">{{ lesson.calligrapherLabel || '课程字帖' }} · {{ lesson.lessonLabel || lesson.title }}</p>
+      <p class="muted">{{ activeLesson.calligrapherLabel || '课程字帖' }} · {{ activeLesson.lessonLabel || activeLesson.title }}</p>
       <div class="divider"></div>
-      <strong>当前练习字: {{ lesson.glyph }}</strong>
-      <div class="reference-glyph">{{ lesson.glyph }}</div>
+      <strong>当前练习字: {{ activeLesson.glyph }}</strong>
+      <div class="reference-glyph">{{ activeLesson.glyph }}</div>
       <strong>笔法要点</strong>
       <div class="tip-list">
         <div v-for="(tip, index) in practiceTips" :key="tip"><span>tp</span>{{ index + 1 }} {{ tip }}</div>
@@ -298,7 +327,7 @@ onBeforeUnmount(() => {
       <header class="practice-header">
         <h1>书写区域</h1>
         <div class="header-actions">
-          <button class="save-button" :disabled="saving" @click="savePractice">
+          <button class="save-button" :disabled="saving || !activeLesson.glyph" @click="savePractice">
             <el-icon><Check /></el-icon>{{ saving ? '保存中...' : '保存练字' }}
           </button>
           <button class="ghost-button" @click="showGrid = !showGrid"><el-icon><Grid /></el-icon>显示格线</button>
@@ -328,13 +357,14 @@ onBeforeUnmount(() => {
         <el-slider v-model="referenceOpacity" :min="10" :max="80" style="width: 120px" />
       </div>
       <div class="canvas-wrap" :class="{ grid: showGrid }">
-        <div v-if="showReference" class="reference-overlay" :style="{ opacity: referenceOpacity / 100 }">{{ lesson.glyph }}</div>
+        <div v-if="showReference" class="reference-overlay" :style="{ opacity: referenceOpacity / 100 }">{{ activeLesson.glyph }}</div>
         <canvas
           ref="canvasRef"
           @pointerdown="startDraw"
           @pointermove="draw"
           @pointerup="stopDraw"
           @pointerleave="stopDraw"
+          @pointercancel="cancelDraw"
         ></canvas>
       </div>
     </section>
@@ -353,7 +383,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <p v-if="aiStatus === 'idle'">保存练字后，系统会创建 AI 分析任务并展示标注结果。</p>
-        <p v-else-if="aiStatus === 'analyzing'">AI 分析中，请稍候。练习记录已保存，可以继续修改后再次保存。</p>
+        <p v-else-if="aiStatus === 'analyzing'">{{ aiProgress }}。练习记录已保存，可以继续修改后再次保存。</p>
         <template v-else-if="aiStatus === 'succeeded'">
           <p v-if="aiError">{{ aiError }}</p>
           <div v-if="aiStatus === 'succeeded'" class="analysis-meta">
@@ -400,6 +430,7 @@ onBeforeUnmount(() => {
           <p v-else class="analysis-empty">{{ aiPresentation.feedbackEmptyText }}</p>
           <p v-if="!aiPresentation.showScores" class="analysis-empty">v1 暂无可靠评分，已隐藏评分模块。</p>
           <p v-if="!aiPresentation.showNaturalLanguageFeedback" class="analysis-empty">当前模型不生成老师自然语言评语。</p>
+          <p class="analysis-empty">参考结构匹配度不是考试成绩或专家审美评级，仅用于本次临摹结构反馈。</p>
         </template>
         <template v-else>
           <p>{{ aiError || 'AI 分析失败，可重新分析。练习记录已保存。' }}</p>

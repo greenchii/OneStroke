@@ -14,6 +14,8 @@ drop table if exists works;
 drop table if exists practice_evaluations;
 drop table if exists practice_tips;
 drop table if exists practice_records;
+drop table if exists course_character;
+drop table if exists calligraphy_course;
 drop table if exists course_reviews;
 drop table if exists course_lessons;
 drop table if exists courses;
@@ -225,6 +227,34 @@ create table course_reviews (
     constraint fk_course_reviews_course foreign key (course_id) references courses(id)
 );
 
+create table calligraphy_course (
+    course_id varchar(128) primary key,
+    display_name varchar(255) not null,
+    style_id varchar(128) not null,
+    source_dataset varchar(128),
+    source_license varchar(64),
+    course_status varchar(64),
+    enabled boolean not null default false,
+    scoring_label varchar(64) not null,
+    schema_version int not null,
+    supported_character_count int not null,
+    cache_available boolean not null default false,
+    catalog_synced_at timestamp not null,
+    index idx_calligraphy_course_enabled (enabled)
+);
+
+create table course_character (
+    course_id varchar(128) not null,
+    target_char varchar(16) not null,
+    reference_id varchar(255) not null,
+    display_order int not null,
+    enabled boolean not null default true,
+    reference_asset_url varchar(1024),
+    constraint uk_course_character_course_target unique (course_id, target_char),
+    index idx_course_character_course_order (course_id, display_order),
+    constraint fk_course_character_course foreign key (course_id) references calligraphy_course(course_id)
+);
+
 create table practice_records (
     id bigint primary key auto_increment,
     user_id bigint not null,
@@ -237,6 +267,9 @@ create table practice_records (
     target_char varchar(16),
     target_style_id varchar(64),
     reference_id varchar(64),
+    course_id varchar(128),
+    analysis_status varchar(16),
+    analysis_completed_at timestamp,
     canvas_width int,
     canvas_height int,
     strokes_json longtext,
@@ -248,27 +281,38 @@ create table practice_records (
 create table practice_evaluations (
     id bigint primary key auto_increment,
     task_id varchar(64) not null unique,
+    idempotency_key varchar(128) unique,
     user_id bigint not null,
     practice_id bigint not null,
-    status varchar(16) not null default 'queued',
+    course_id varchar(128) not null,
+    status varchar(16) not null default 'pending',
     target_char varchar(16) not null,
-    target_style_id varchar(64) not null,
-    reference_id varchar(64),
-    canvas_width int not null,
-    canvas_height int not null,
+    target_style_id varchar(128),
+    reference_id varchar(255),
+    model_task_id varchar(64),
+    canvas_width int,
+    canvas_height int,
     image_url varchar(1024) not null,
     strokes_json longtext,
     schema_version int not null default 1,
-    model_version varchar(64) not null,
-    capabilities_json varchar(1000) not null,
+    model_version varchar(64),
+    capabilities_json longtext not null,
     result_json longtext not null,
+    raw_result_json longtext,
+    asset_urls_json longtext not null,
     error_code varchar(32),
     error_message varchar(512),
     latency_ms int not null default 0,
+    attempt_count int not null default 0,
+    max_attempts int not null default 3,
+    next_attempt_at timestamp,
+    started_at timestamp,
+    completed_at timestamp,
     created_at timestamp not null default current_timestamp,
     updated_at timestamp not null default current_timestamp on update current_timestamp,
     index idx_practice_evaluations_user_task (user_id, task_id),
     index idx_practice_evaluations_practice (practice_id),
+    index idx_practice_evaluations_due (status, next_attempt_at),
     constraint fk_practice_evaluations_user foreign key (user_id) references users(id),
     constraint fk_practice_evaluations_practice foreign key (practice_id) references practice_records(id)
 );

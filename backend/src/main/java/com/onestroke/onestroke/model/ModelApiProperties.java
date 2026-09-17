@@ -15,7 +15,7 @@ public record ModelApiProperties(
             connectTimeoutMs = 5000;
         }
         if (readTimeoutMs <= 0) {
-            readTimeoutMs = 120000;
+            readTimeoutMs = 60000;
         }
     }
 
