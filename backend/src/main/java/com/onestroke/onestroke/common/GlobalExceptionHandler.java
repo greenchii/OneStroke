@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -34,6 +35,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({
             MissingServletRequestPartException.class,
+            MissingServletRequestParameterException.class,
             MaxUploadSizeExceededException.class
     })
     public ResponseEntity<ApiResponse<Void>> handleMultipartException(Exception exception) {

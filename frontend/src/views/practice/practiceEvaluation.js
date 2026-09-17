@@ -12,9 +12,8 @@ export function buildPracticeEvaluationPayload({ image, recordId, lesson, canvas
 export function buildPracticeRecordContext({ lesson, canvas, strokesJson }) {
   const context = {
     targetChar: lesson.glyph,
-    targetStyleId: lesson.targetStyleId || DEFAULT_TARGET_STYLE_ID,
+    targetStyleId: lesson.targetStyleId || lesson.styleId || DEFAULT_TARGET_STYLE_ID,
     courseId: lesson.modelCourseId || lesson.model_course_id,
-    referenceId: lesson.referenceId || `lesson_${lesson.id}`,
     canvasWidth: canvas.width,
     canvasHeight: canvas.height,
   }
@@ -32,7 +31,7 @@ export function buildPracticeEvaluationPresentation(evaluation) {
   const maskAssets = result.mask_assets || {}
   const overlayUrl = result.overlay_url || ''
   const alignmentOverlayUrl = result.alignment_overlay_url || ''
-  const structureScore = Number(scores?.prototype_structure_score)
+  const structureScore = normalizeStructureScore(scores?.prototype_structure_score)
 
   return {
     schemaVersionLabel: evaluation?.schema_version ? `Schema v${evaluation.schema_version}` : 'Schema unknown',
@@ -47,6 +46,12 @@ export function buildPracticeEvaluationPresentation(evaluation) {
     feedback,
     feedbackEmptyText: '暂无结构化反馈，当前仅展示分割结果。',
   }
+}
+
+export function normalizeStructureScore(value) {
+  const score = Number(value)
+  if (!Number.isFinite(score)) return Number.NaN
+  return score > 0 && score <= 1 ? score * 100 : score
 }
 
 function scoreTone(score) {
@@ -102,6 +107,17 @@ export function serializeStrokeGroups(strokeGroups) {
   return JSON.stringify({ strokes: strokeGroups })
 }
 
+export function endStrokeCapture(strokeGroups, currentStroke, { cancelled = false } = {}) {
+  const completedGroups = !cancelled && currentStroke?.length
+    ? [...strokeGroups, currentStroke]
+    : strokeGroups
+  return {
+    strokeGroups: completedGroups,
+    currentStroke: null,
+    drawing: false,
+  }
+}
+
 export function canvasToWhitePngFile(canvas, fileName) {
   return new Promise((resolve, reject) => {
     const exportCanvas = document.createElement('canvas')
@@ -128,12 +144,78 @@ export function canvasToWhitePngFile(canvas, fileName) {
   })
 }
 
+export function strokesToWhiteDarkPngFile(canvas, strokeGroups, fileName) {
+  return new Promise((resolve, reject) => {
+    const exportCanvas = document.createElement('canvas')
+    exportCanvas.width = canvas.width
+    exportCanvas.height = canvas.height
+
+    const exportContext = exportCanvas.getContext('2d')
+    if (!exportContext) {
+      reject(new Error('Practice image generation failed'))
+      return
+    }
+
+    exportContext.fillStyle = '#fff'
+    exportContext.fillRect(0, 0, exportCanvas.width, exportCanvas.height)
+    exportContext.strokeStyle = '#241f36'
+    exportContext.lineCap = 'round'
+    exportContext.lineJoin = 'round'
+
+    const rect = typeof canvas.getBoundingClientRect === 'function'
+      ? canvas.getBoundingClientRect()
+      : { width: canvas.width, height: canvas.height }
+    const scaleX = rect.width ? exportCanvas.width / rect.width : 1
+    const scaleY = rect.height ? exportCanvas.height / rect.height : 1
+
+    for (const stroke of strokeGroups || []) {
+      if (!stroke.length) continue
+      exportContext.beginPath()
+      exportContext.lineWidth = Math.max(2, Math.round(4 * Math.max(scaleX, scaleY)))
+      exportContext.moveTo(stroke[0].x * scaleX, stroke[0].y * scaleY)
+      for (const point of stroke.slice(1)) {
+        exportContext.lineTo(point.x * scaleX, point.y * scaleY)
+      }
+      exportContext.stroke()
+    }
+
+    if (!strokeGroups?.length) {
+      exportContext.drawImage(canvas, 0, 0)
+    }
+
+    exportCanvas.toBlob((blob) => {
+      if (!blob) {
+        reject(new Error('Practice image generation failed'))
+        return
+      }
+      resolve(new File([blob], fileName, { type: 'image/png' }))
+    }, 'image/png')
+  })
+}
+
+export function enforcePracticeImageLimit(file, maxBytes = 10 * 1024 * 1024) {
+  if (file.size > maxBytes) {
+    throw new Error('练习图片不能超过 10MB')
+  }
+  return file
+}
+
 export function normalizePracticeEvaluation(response) {
   return response?.data ?? response
 }
 
+export function buildPracticeEvaluationProgress(evaluation) {
+  const attemptCount = Number(evaluation?.attempt_count)
+  const maxAttempts = Number(evaluation?.max_attempts)
+  if (!Number.isInteger(attemptCount) || !Number.isInteger(maxAttempts) || maxAttempts <= 0) {
+    return 'AI 分析中，请稍候。'
+  }
+  const attempt = evaluation?.status === 'running' ? attemptCount : attemptCount + 1
+  return `正在进行第 ${Math.min(Math.max(attempt, 1), maxAttempts)}/${maxAttempts} 次尝试`
+}
+
 export function isPracticeEvaluationPending(evaluation) {
-  return ['queued', 'running'].includes(evaluation?.status)
+  return ['pending', 'queued', 'running'].includes(evaluation?.status)
 }
 
 export function canRetryPracticeEvaluation(status) {

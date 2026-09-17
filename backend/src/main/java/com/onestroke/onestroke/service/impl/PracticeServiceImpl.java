@@ -93,6 +93,10 @@ public class PracticeServiceImpl implements PracticeService {
         vo.setTargetChar(record.getTargetChar());
         vo.setTargetStyleId(record.getTargetStyleId());
         vo.setReferenceId(record.getReferenceId());
+        vo.setCourseId(record.getCourseId());
+        vo.setAnalysisStatus(record.getAnalysisStatus());
+        vo.setAnalysisCompletedAt(record.getAnalysisCompletedAt());
+        vo.setRecentScore(record.getRecentScore());
         vo.setCanvasWidth(record.getCanvasWidth());
         vo.setCanvasHeight(record.getCanvasHeight());
         vo.setStrokesJson(record.getStrokesJson());

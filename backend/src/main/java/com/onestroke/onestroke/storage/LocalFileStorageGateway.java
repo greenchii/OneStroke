@@ -30,6 +30,15 @@ public class LocalFileStorageGateway implements ObjectStorageGateway {
     }
 
     @Override
+    public byte[] get(String objectKey) {
+        try {
+            return Files.readAllBytes(resolveInsideRoot(objectKey));
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Failed to read file", exception);
+        }
+    }
+
+    @Override
     public void delete(String objectKey) {
         try {
             Files.deleteIfExists(resolveInsideRoot(objectKey));

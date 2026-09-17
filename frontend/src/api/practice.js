@@ -31,12 +31,11 @@ export function createPracticeEvaluation(payload) {
   formData.append('image', payload.image)
   formData.append('practice_id', String(payload.practiceId))
   formData.append('target_char', payload.targetChar)
-  formData.append('target_style_id', payload.targetStyleId)
+  if (payload.targetStyleId) {
+    formData.append('target_style_id', payload.targetStyleId)
+  }
   if (payload.courseId) {
     formData.append('course_id', payload.courseId)
-  }
-  if (payload.referenceId) {
-    formData.append('reference_id', payload.referenceId)
   }
   formData.append('canvas_width', String(payload.canvasWidth))
   formData.append('canvas_height', String(payload.canvasHeight))
@@ -51,9 +50,14 @@ export function getPracticeEvaluation(taskId) {
 }
 
 export async function openPracticeEvaluationAsset(url) {
-  const response = await rawHttp.get(url.replace(/^\/api\//, '/'), {
+  const requestUrl = url.startsWith('/api/') ? url.replace(/^\/api\//, '/') : url
+  const requestConfig = {
     responseType: 'blob',
-  })
+  }
+  if (!url.startsWith('/api/')) {
+    requestConfig.baseURL = ''
+  }
+  const response = await rawHttp.get(requestUrl, requestConfig)
   const objectUrl = URL.createObjectURL(response.data)
   window.open(objectUrl, '_blank', 'noopener,noreferrer')
   setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000)

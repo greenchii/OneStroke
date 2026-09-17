@@ -19,3 +19,11 @@ export function getCourseDetail(id) {
 export function listLessons(courseId) {
   return http.get(`/courses/${courseId}/lessons`)
 }
+
+export function listCalligraphyCourses() {
+  return http.get('/calligraphy/courses')
+}
+
+export function getCalligraphyCourseDetail(courseId) {
+  return http.get(`/calligraphy/courses/${courseId}`)
+}

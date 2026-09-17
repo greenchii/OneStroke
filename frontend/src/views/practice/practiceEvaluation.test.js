@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_TARGET_STYLE_ID,
   buildPracticeEvaluationPayload,
+  buildPracticeEvaluationProgress,
   buildPracticeEvaluationPresentation,
   buildPracticeRecordContext,
   buildPracticeEvaluationAnnotationMarkers,
   buildStrokePoint,
   canRetryPracticeEvaluation,
+  endStrokeCapture,
+  enforcePracticeImageLimit,
   getPracticeEvaluationErrorAction,
   isPracticeEvaluationPending,
   normalizePracticeEvaluation,
@@ -28,13 +31,12 @@ describe('practice evaluation state helpers', () => {
       practiceId: 18,
       targetChar: '永',
       targetStyleId: DEFAULT_TARGET_STYLE_ID,
-      referenceId: 'lesson_7',
       canvasWidth: 1536,
       canvasHeight: 968,
     })
   })
 
-  it('uses lesson-specific style and reference ids when present', () => {
+  it('uses lesson-specific style and course id when present', () => {
     const image = new File(['practice-image'], 'practice.png', { type: 'image/png' })
     const payload = buildPracticeEvaluationPayload({
       image,
@@ -43,13 +45,14 @@ describe('practice evaluation state helpers', () => {
         id: 7,
         glyph: '永',
         targetStyleId: 'zhao_mengfu_kaishu',
-        referenceId: 'ref_yong_001',
+        modelCourseId: 'ouyang_xun_regular_100_beta',
       },
       canvas: { width: 1024, height: 1024 },
     })
 
     expect(payload.targetStyleId).toBe('zhao_mengfu_kaishu')
-    expect(payload.referenceId).toBe('ref_yong_001')
+    expect(payload.courseId).toBe('ouyang_xun_regular_100_beta')
+    expect(payload.referenceId).toBeUndefined()
   })
 
   it('builds practice record context for persistence', () => {
@@ -58,14 +61,14 @@ describe('practice evaluation state helpers', () => {
         id: 7,
         glyph: '永',
         targetStyleId: 'zhao_mengfu_kaishu',
-        referenceId: 'ref_yong_001',
+        modelCourseId: 'ouyang_xun_regular_100_beta',
       },
       canvas: { width: 1024, height: 768 },
       strokesJson: '{"strokes":[]}',
     })).toEqual({
       targetChar: '永',
       targetStyleId: 'zhao_mengfu_kaishu',
-      referenceId: 'ref_yong_001',
+      courseId: 'ouyang_xun_regular_100_beta',
       canvasWidth: 1024,
       canvasHeight: 768,
       strokesJson: '{"strokes":[]}',
@@ -78,10 +81,58 @@ describe('practice evaluation state helpers', () => {
   })
 
   it('identifies polling states', () => {
-    expect(isPracticeEvaluationPending({ status: 'queued' })).toBe(true)
+    expect(isPracticeEvaluationPending({ status: 'pending' })).toBe(true)
     expect(isPracticeEvaluationPending({ status: 'running' })).toBe(true)
     expect(isPracticeEvaluationPending({ status: 'succeeded' })).toBe(false)
     expect(isPracticeEvaluationPending({ status: 'failed' })).toBe(false)
+  })
+
+  it('commits a completed stroke and resets the active capture', () => {
+    const existing = [[{ x: 1, y: 1 }]]
+    const current = [{ x: 2, y: 2 }, { x: 3, y: 3 }]
+
+    expect(endStrokeCapture(existing, current)).toEqual({
+      strokeGroups: [...existing, current],
+      currentStroke: null,
+      drawing: false,
+    })
+  })
+
+  it('discards a cancelled stroke without preventing the next stroke', () => {
+    const existing = [[{ x: 1, y: 1 }]]
+    const cancelled = endStrokeCapture(existing, [{ x: 2, y: 2 }], { cancelled: true })
+    expect(cancelled).toEqual({
+      strokeGroups: existing,
+      currentStroke: null,
+      drawing: false,
+    })
+
+    const next = [{ x: 4, y: 4 }, { x: 5, y: 5 }]
+    expect(endStrokeCapture(cancelled.strokeGroups, next).strokeGroups).toEqual([...existing, next])
+  })
+
+  it('serializes an empty stroke list after clearing capture state', () => {
+    const cleared = endStrokeCapture([], null, { cancelled: true })
+    expect(serializeStrokeGroups(cleared.strokeGroups)).toBe('{"strokes":[]}')
+  })
+
+  it('builds retry progress while remaining compatible with legacy responses', () => {
+    expect(buildPracticeEvaluationProgress({
+      status: 'running',
+      attempt_count: 2,
+      max_attempts: 3,
+    })).toBe('正在进行第 2/3 次尝试')
+    expect(buildPracticeEvaluationProgress({
+      status: 'pending',
+      attempt_count: 1,
+      max_attempts: 3,
+    })).toBe('正在进行第 2/3 次尝试')
+    expect(buildPracticeEvaluationProgress({ status: 'pending' })).toBe('AI 分析中，请稍候。')
+  })
+
+  it('rejects generated practice images larger than 10MB', () => {
+    expect(enforcePracticeImageLimit(new File(['ok'], 'ok.png'))).toBeInstanceOf(File)
+    expect(() => enforcePracticeImageLimit({ size: 10 * 1024 * 1024 + 1 })).toThrow('练习图片不能超过 10MB')
   })
 
   it('allows retry only before analysis or after failure', () => {
@@ -173,6 +224,16 @@ describe('practice evaluation state helpers', () => {
     expect(presentation.structureScoreLabel).toBe('6 分')
     expect(presentation.structureScoreTone).toBe('danger')
     expect(presentation.feedbackSource).toBe('deterministic')
+  })
+
+  it('displays fractional model structure scores as percentages', () => {
+    const presentation = buildPracticeEvaluationPresentation({
+      capabilities: { style_scoring: true },
+      result: { scores: { prototype_structure_score: 0.4191546521500497 } },
+    })
+
+    expect(presentation.structureScoreLabel).toBe('42 分')
+    expect(presentation.structureScoreTone).toBe('danger')
   })
 
   it('maps structure score tones for display emphasis', () => {

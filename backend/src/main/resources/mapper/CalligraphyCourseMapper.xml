@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.onestroke.onestroke.mapper.CalligraphyCourseMapper">
+    <select id="findEnabledCourses" resultType="CalligraphyCourse">
+        select * from calligraphy_course
+        where enabled = true
+        order by display_name asc
+    </select>
+
+    <select id="findById" resultType="CalligraphyCourse">
+        select * from calligraphy_course where course_id = #{courseId}
+    </select>
+
+    <select id="findEnabledById" resultType="CalligraphyCourse">
+        select * from calligraphy_course
+        where course_id = #{courseId} and enabled = true
+    </select>
+
+    <select id="findCharacters" resultType="CourseCharacter">
+        select * from course_character
+        where course_id = #{courseId} and enabled = true
+        order by display_order asc
+    </select>
+
+    <select id="findEnabledCharacter" resultType="CourseCharacter">
+        select * from course_character
+        where course_id = #{courseId} and target_char = #{targetChar} and enabled = true
+    </select>
+
+    <update id="markAllDisabled">
+        update calligraphy_course set enabled = false
+    </update>
+
+    <insert id="insertCourse">
+        insert into calligraphy_course (
+            course_id, display_name, style_id, source_dataset, source_license,
+            course_status, enabled, scoring_label, schema_version,
+            supported_character_count, cache_available, catalog_synced_at
+        ) values (
+            #{courseId}, #{displayName}, #{styleId}, #{sourceDataset}, #{sourceLicense},
+            #{courseStatus}, #{enabled}, #{scoringLabel}, #{schemaVersion},
+            #{supportedCharacterCount}, #{cacheAvailable}, #{catalogSyncedAt}
+        )
+    </insert>
+
+    <update id="updateCourse">
+        update calligraphy_course set
+            display_name = #{displayName},
+            style_id = #{styleId},
+            source_dataset = #{sourceDataset},
+            source_license = #{sourceLicense},
+            course_status = #{courseStatus},
+            enabled = #{enabled},
+            scoring_label = #{scoringLabel},
+            schema_version = #{schemaVersion},
+            supported_character_count = #{supportedCharacterCount},
+            cache_available = #{cacheAvailable},
+            catalog_synced_at = #{catalogSyncedAt}
+        where course_id = #{courseId}
+    </update>
+
+    <delete id="deleteCharacters">
+        delete from course_character where course_id = #{courseId}
+    </delete>
+
+    <insert id="insertCharacters">
+        insert into course_character (
+            course_id, target_char, reference_id, display_order, enabled, reference_asset_url
+        ) values
+        <foreach collection="characters" item="character" separator=",">
+            (
+                #{character.courseId}, #{character.targetChar}, #{character.referenceId},
+                #{character.displayOrder}, #{character.enabled}, #{character.referenceAssetUrl}
+            )
+        </foreach>
+    </insert>
+</mapper>

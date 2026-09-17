@@ -24,10 +24,12 @@ import com.onestroke.onestroke.common.ErrorCode;
 import com.onestroke.onestroke.dto.ChatMessageRequest;
 import com.onestroke.onestroke.mapper.ChatMapper;
 import com.onestroke.onestroke.mapper.FriendMapper;
+import com.onestroke.onestroke.pojo.ChatMessage;
 import com.onestroke.onestroke.pojo.Conversation;
 import com.onestroke.onestroke.realtime.RealtimeEvent;
 import com.onestroke.onestroke.realtime.RealtimeEventPublisher;
 import com.onestroke.onestroke.service.impl.ChatServiceImpl;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -155,6 +157,48 @@ class ChatIntegrationTests {
     }
 
     @Test
+    void sameClientMessageIdWithDifferentTextReturnsConflictWithoutDuplicateEffects() throws Exception {
+        RegisteredUser alice = register("student", "Payload Alice");
+        RegisteredUser bob = register("teacher", "Payload Bob");
+        long conversationId = becomeFriends(alice, bob);
+        clearInvocations(realtimeEventPublisher);
+
+        sendText(alice, conversationId, "payload-conflict", "original");
+        mockMvc.perform(post("/api/chat/conversations/{id}/messages", conversationId)
+                        .header("Authorization", bearer(alice.token()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"clientMessageId":"payload-conflict","type":"text","content":"different"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Client message id already used with different payload"));
+
+        assertThat(messageCount(alice.id(), "payload-conflict")).isEqualTo(1);
+        assertPerUserChatEvents(alice, bob, conversationId, "original");
+    }
+
+    @Test
+    void sameClientMessageIdWithDifferentTypeReturnsConflictWithoutDuplicateEffects() throws Exception {
+        RegisteredUser alice = register("student", "Type Alice");
+        RegisteredUser bob = register("teacher", "Type Bob");
+        long conversationId = becomeFriends(alice, bob);
+        clearInvocations(realtimeEventPublisher);
+
+        sendText(alice, conversationId, "type-conflict", "original");
+        mockMvc.perform(post("/api/chat/conversations/{id}/messages", conversationId)
+                        .header("Authorization", bearer(alice.token()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"clientMessageId":"type-conflict","type":"image","image":"https://cdn.example/new.png"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Client message id already used with different payload"));
+
+        assertThat(messageCount(alice.id(), "type-conflict")).isEqualTo(1);
+        assertPerUserChatEvents(alice, bob, conversationId, "original");
+    }
+
+    @Test
     void concurrentSameSenderClientMessageIdReturnsOneWinnerWithoutDuplicateEffects() throws Exception {
         RegisteredUser alice = register("student", "Concurrent Alice");
         RegisteredUser bob = register("teacher", "Concurrent Bob");
@@ -175,6 +219,43 @@ class ChatIntegrationTests {
             assertThat(data(firstResult).path("id").asLong()).isEqualTo(data(secondResult).path("id").asLong());
             assertThat(messageCount(alice.id(), "concurrent-id")).isEqualTo(1);
             assertPerUserChatEvents(alice, bob, conversationId, "concurrent hello");
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @ParameterizedTest(name = "{0} concurrent duplicate requests persist one message")
+    @ValueSource(ints = {2, 5, 10, 20})
+    void concurrentDuplicateRequestMatrixPersistsOneMessage(int concurrency) throws Exception {
+        RegisteredUser alice = register("student", "Load Alice " + concurrency);
+        RegisteredUser bob = register("teacher", "Load Bob " + concurrency);
+        long conversationId = becomeFriends(alice, bob);
+        clearInvocations(realtimeEventPublisher);
+        String clientMessageId = "concurrent-load-" + concurrency;
+        CyclicBarrier start = new CyclicBarrier(concurrency);
+        ExecutorService executor = Executors.newFixedThreadPool(concurrency);
+        try {
+            List<Future<MvcResult>> futures = new ArrayList<>();
+            for (int index = 0; index < concurrency; index++) {
+                futures.add(executor.submit(() -> sendConcurrent(
+                        alice, conversationId, clientMessageId, start)));
+            }
+
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<MvcResult> future : futures) {
+                statuses.add(future.get().getResponse().getStatus());
+            }
+            long successCount = statuses.stream().filter(status -> status == 200).count();
+            long conflictCount = statuses.stream().filter(status -> status == 409).count();
+            long persistedCount = messageCount(alice.id(), clientMessageId);
+
+            System.out.printf(
+                    "CHAT_IDEMPOTENCY concurrency=%d success=%d conflict=%d persisted=%d%n",
+                    concurrency, successCount, conflictCount, persistedCount);
+            assertThat(statuses).allMatch(status -> status == 200 || status == 409);
+            assertThat(successCount + conflictCount).isEqualTo(concurrency);
+            assertThat(successCount).isGreaterThanOrEqualTo(1);
+            assertThat(persistedCount).isEqualTo(1);
         } finally {
             executor.shutdownNow();
         }
@@ -211,6 +292,43 @@ class ChatIntegrationTests {
                 .filter(methodName -> methodName.startsWith("findMessageByClientId"))
                 .toList())
                 .containsExactly("findMessageByClientId", "findMessageByClientIdForUpdate");
+        verify(chatMapper, never()).touchConversation(any());
+        verifyNoInteractions(publisher);
+    }
+
+    @Test
+    void concurrentWinnerWithDifferentPayloadReturnsConflictWithoutMutationOrEvent() {
+        ChatMapper chatMapper = mock(ChatMapper.class);
+        FriendMapper friendMapper = mock(FriendMapper.class);
+        RealtimeEventPublisher publisher = mock(RealtimeEventPublisher.class);
+        Conversation conversation = new Conversation();
+        conversation.setId(9L);
+        conversation.setType("direct");
+        ChatMessage winner = new ChatMessage();
+        winner.setId(22L);
+        winner.setConversationId(9L);
+        winner.setSenderId(1L);
+        winner.setClientMessageId("racing-payload");
+        winner.setType("text");
+        winner.setContent("original");
+        when(chatMapper.isMember(9L, 1L)).thenReturn(true);
+        when(chatMapper.findConversationById(9L)).thenReturn(conversation);
+        when(chatMapper.listMemberIds(9L)).thenReturn(List.of(1L, 2L));
+        when(friendMapper.areFriends(1L, 2L)).thenReturn(true);
+        when(chatMapper.findMessageByClientId(1L, "racing-payload")).thenReturn(null);
+        doThrow(new org.springframework.dao.DuplicateKeyException("duplicate"))
+                .when(chatMapper).insertMessage(any());
+        when(chatMapper.findMessageByClientIdForUpdate(1L, "racing-payload")).thenReturn(winner);
+        ChatMessageRequest request = new ChatMessageRequest();
+        request.setClientMessageId("racing-payload");
+        request.setType("text");
+        request.setContent("different");
+
+        assertThatThrownBy(() -> new ChatServiceImpl(chatMapper, friendMapper, publisher)
+                .sendMessage(1L, 9L, request))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.CONFLICT))
+                .hasMessage("Client message id already used with different payload");
         verify(chatMapper, never()).touchConversation(any());
         verifyNoInteractions(publisher);
     }

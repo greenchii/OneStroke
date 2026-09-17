@@ -26,6 +26,7 @@ frontend/dist/
 
 # Local runtime uploads
 /uploads/
+*.log
 
 # Local isolated development worktrees
 .worktrees/

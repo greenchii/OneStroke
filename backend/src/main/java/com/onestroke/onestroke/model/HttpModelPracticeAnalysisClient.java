@@ -1,5 +1,6 @@
 package com.onestroke.onestroke.model;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -10,6 +11,7 @@ import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
@@ -24,6 +26,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Component
 @EnableConfigurationProperties(ModelApiProperties.class)
+@Slf4j
 public class HttpModelPracticeAnalysisClient implements ModelPracticeAnalysisClient {
 
     static final int MAX_ASSET_BYTES = 10 * 1024 * 1024;
@@ -38,7 +41,7 @@ public class HttpModelPracticeAnalysisClient implements ModelPracticeAnalysisCli
         this.objectMapper = objectMapper;
         this.modelBaseUri = parseModelBaseUri(properties.baseUrl());
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(createHttpClient(properties));
-        requestFactory.setReadTimeout(Duration.ofMillis(properties.readTimeoutMs()));
+        requestFactory.setReadTimeout(Duration.ofMillis(Math.min(properties.readTimeoutMs(), 60_000)));
         this.restClient = RestClient.builder()
                 .requestFactory(requestFactory)
                 .baseUrl(trimTrailingSlash(properties.baseUrl()))
@@ -46,18 +49,19 @@ public class HttpModelPracticeAnalysisClient implements ModelPracticeAnalysisCli
     }
 
     @Override
-    public ModelPracticeAnalysisResult analyze(MultipartFile image, String practiceId, String courseId, String targetChar) {
+    public ModelCourseCatalogResult fetchCourseCatalog() {
         if (!properties.enabled()) {
             throw new ModelApiException(503, "MODEL_API_NOT_CONFIGURED", "Model API base URL or API key is not configured");
         }
         try {
-            return restClient.post()
-                    .uri("/analyze-course-practice")
+            log.info("Fetching model course catalog from {}; apiKeyConfigured={}",
+                    trimTrailingSlash(properties.baseUrl()) + "/course-catalog",
+                    properties.apiKey() != null && !properties.apiKey().isBlank());
+            return restClient.get()
+                    .uri(resolveEndpointUri("course-catalog"))
                     .header("Authorization", "Bearer " + properties.apiKey())
-                    .contentType(MediaType.MULTIPART_FORM_DATA)
-                    .body(requestBody(image, practiceId, courseId, targetChar))
                     .retrieve()
-                    .body(ModelPracticeAnalysisResult.class);
+                    .body(ModelCourseCatalogResult.class);
         } catch (RestClientResponseException exception) {
             throw toModelApiException(exception);
         } catch (RestClientException exception) {
@@ -66,8 +70,42 @@ public class HttpModelPracticeAnalysisClient implements ModelPracticeAnalysisCli
                 throw new ModelApiException(503, "MODEL_API_TIMEOUT", "Model API request timed out");
             }
             throw new ModelApiException(503, "MODEL_API_UNAVAILABLE", "Model API is unavailable");
+        }
+    }
+
+    @Override
+    public ModelPracticeAnalysisResult analyze(MultipartFile image, String practiceId, String courseId, String targetChar) {
+        if (!properties.enabled()) {
+            throw new ModelApiException(503, "MODEL_API_NOT_CONFIGURED", "Model API base URL or API key is not configured");
+        }
+        MultiValueMap<String, Object> body;
+        try {
+            body = requestBody(image, practiceId, courseId, targetChar);
         } catch (IOException exception) {
-            throw new ModelApiException(400, "40001", "Practice image cannot be read");
+            throw new ModelApiException(400, "40001", "Image file cannot be read");
+        }
+        try {
+            String rawJson = restClient.post()
+                    .uri(resolveEndpointUri("analyze-course-practice"))
+                    .header("Authorization", "Bearer " + properties.apiKey())
+                    .contentType(MediaType.MULTIPART_FORM_DATA)
+                    .body(body)
+                    .retrieve()
+                    .body(String.class);
+            if (rawJson == null || rawJson.isBlank()) {
+                throw new ModelApiException(502, "MODEL_API_INVALID_RESPONSE", "Model API returned an empty response");
+            }
+            return objectMapper.readValue(rawJson, ModelPracticeAnalysisResult.class).withRawJson(rawJson);
+        } catch (JsonProcessingException exception) {
+            throw new ModelApiException(502, "MODEL_API_INVALID_RESPONSE", "Model API returned invalid JSON");
+        } catch (RestClientResponseException exception) {
+            throw toModelApiException(exception);
+        } catch (RestClientException exception) {
+            Throwable cause = exception.getCause();
+            if (cause instanceof SocketTimeoutException) {
+                throw new ModelApiException(503, "MODEL_API_TIMEOUT", "Model API request timed out");
+            }
+            throw new ModelApiException(503, "MODEL_API_UNAVAILABLE", "Model API is unavailable");
         }
     }
 
@@ -131,6 +169,12 @@ public class HttpModelPracticeAnalysisClient implements ModelPracticeAnalysisCli
             throw rejectedAssetUrl();
         }
         return resolved;
+    }
+
+    URI resolveEndpointUri(String endpointPath) {
+        String normalizedBase = trimTrailingSlash(properties.baseUrl());
+        String normalizedPath = endpointPath.startsWith("/") ? endpointPath.substring(1) : endpointPath;
+        return URI.create(normalizedBase + "/" + normalizedPath);
     }
 
     static HttpClient createHttpClient(ModelApiProperties properties) {

@@ -2,21 +2,30 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { getCourseDetail } from '../../api/course'
+import { getCalligraphyCourseDetail } from '../../api/course'
+import { listPracticeRecords } from '../../api/practice'
+import { courseCharacterRoute, normalizeCalligraphyCourseDetail } from './courseCatalog'
 import { Medal, VideoCamera, ChatRound } from '@element-plus/icons-vue'
 
 const route = useRoute()
 const course = ref({
-  id: Number(route.params.id), title: '', teacher: '', lessons: [], benefits: [], reviews: [],
+  id: route.params.id, title: '', teacher: '', characters: [], benefits: [], reviews: [],
   students: 0, rating: 0, learned: 0, glyph: '', style: '', level: '', age: '', desc: '',
 })
-const courseLessons = computed(() => course.value.lessons || [])
+const courseCharacters = computed(() => course.value.characters || [])
 const reviews = computed(() => course.value.reviews || [])
-const startLessonId = computed(() => courseLessons.value[2]?.id || courseLessons.value[0]?.id || 0)
+const firstCharacterRoute = computed(() => {
+  const first = courseCharacters.value[0]
+  return first ? courseCharacterRoute(course.value.courseId, first.glyph) : { name: 'courses' }
+})
 
 async function loadCourse(id) {
   try {
-    course.value = await getCourseDetail(id)
+    const [detail, records] = await Promise.all([
+      getCalligraphyCourseDetail(id),
+      listPracticeRecords(),
+    ])
+    course.value = normalizeCalligraphyCourseDetail(detail, records)
   } catch (error) {
     ElMessage.error(error.message)
   }
@@ -35,9 +44,9 @@ watch(() => route.params.id, loadCourse, { immediate: true })
       <div class="detail-hero">
         <div>
           <h2>{{ course.title }}完整课程</h2>
-          <p>由{{ course.teacher }}主讲 · 共{{ courseLessons.length }}课 · 累计学员 {{ course.students }}名</p>
+          <p>{{ course.sourceDataset || course.teacher }} · 共{{ courseCharacters.length }}字 · 已练 {{ course.learned }}字</p>
           <span class="tag">{{ course.style }}</span>
-          <router-link class="start-button" :to="`/video/${startLessonId}`">立即学习</router-link>
+          <router-link class="start-button" :to="firstCharacterRoute">开始练习</router-link>
         </div>
         <div class="hero-glyph">{{ course.glyph }}</div>
       </div>
@@ -45,19 +54,24 @@ watch(() => route.params.id, loadCourse, { immediate: true })
       <h2 class="section-title">课程亮点</h2>
       <div class="feature-row">
         <div class="card feature"><el-icon><Medal /></el-icon><strong>{{ course.level }}</strong><span>系统训练</span></div>
-        <div class="card feature"><el-icon><VideoCamera /></el-icon><strong>视频讲解</strong><span>专业示范演示</span></div>
-        <div class="card feature"><el-icon><ChatRound /></el-icon><strong>互动答疑</strong><span>老师实时解答</span></div>
+        <div class="card feature"><el-icon><VideoCamera /></el-icon><strong>{{ course.scoringLabel }}</strong><span>模型结构参考</span></div>
+        <div class="card feature"><el-icon><ChatRound /></el-icon><strong>非考试评分</strong><span>仅作练习反馈</span></div>
       </div>
 
-      <h2 class="section-title">课程大纲</h2>
-      <div class="outline-list">
-        <router-link v-for="lesson in courseLessons" :key="lesson.id" :to="`/video/${lesson.id}`" class="card outline-item">
-          <span>{{ lesson.glyph }}</span>
+      <h2 class="section-title">100字目录</h2>
+      <div class="character-grid">
+        <router-link
+          v-for="item in courseCharacters"
+          :key="item.id"
+          :to="courseCharacterRoute(course.courseId, item.glyph)"
+          class="card character-item"
+        >
+          <span>{{ item.glyph }}</span>
           <div>
-            <strong>{{ lesson.title }}</strong>
-            <p>{{ lesson.duration }}分钟 · 视频课</p>
+            <strong>{{ item.practiced ? '已练过' : '未练习' }}</strong>
+            <p>{{ item.recentScore == null ? '暂无分数' : `最近 ${item.recentScore} 分` }}</p>
           </div>
-          <b>▷</b>
+          <b>练习</b>
         </router-link>
       </div>
 
@@ -69,10 +83,10 @@ watch(() => route.params.id, loadCourse, { immediate: true })
           <span>{{ course.age }}</span>
         </div>
         <div class="desc-stats">
-          <strong>{{ courseLessons.length }}课时</strong>
-          <strong>{{ course.students }}人在学</strong>
+          <strong>{{ courseCharacters.length }}字</strong>
+          <strong>{{ course.learned }}字已练</strong>
           <strong>{{ course.rating }}星</strong>
-          <strong>{{ courseLessons.length ? Math.round((course.learned / courseLessons.length) * 100) : 0 }}%进度</strong>
+          <strong>{{ courseCharacters.length ? Math.round((course.learned / courseCharacters.length) * 100) : 0 }}%进度</strong>
         </div>
         <p>{{ course.desc }}</p>
       </div>
@@ -83,7 +97,7 @@ watch(() => route.params.id, loadCourse, { immediate: true })
       <router-link class="rating-card" :to="`/courses/${course.id}/reviews`">
         <strong>{{ course.rating }}</strong>
         <span>☆</span>
-        <p>{{ course.students }}名学员评分</p>
+        <p>不是考试成绩或专家审美评级</p>
       </router-link>
       <div v-for="review in reviews" :key="review.name" class="card review-card">
         <strong>{{ review.name }}</strong>
@@ -91,18 +105,18 @@ watch(() => route.params.id, loadCourse, { immediate: true })
         <p>{{ review.content }}</p>
       </div>
       <div class="card benefit-card">
-        <h3>开课权益</h3>
-        <p>✓ 专业示范讲解</p>
-        <p>✓ 互动答疑</p>
-        <p>✓ 课后练习建议</p>
+        <h3>课程说明</h3>
+        <p>✓ 只允许练习课程收录字</p>
+        <p>✓ 展示结构建议和模型叠图</p>
+        <p>✓ 分数仅表示参考结构匹配度</p>
       </div>
       <div class="lesson-panel">
-        <h3>课时列表</h3>
-        <router-link v-for="(lesson, index) in courseLessons" :key="lesson.id" :to="`/video/${lesson.id}`" :class="{ active: index === 2 }">
+        <h3>最近字表</h3>
+        <router-link v-for="(item, index) in courseCharacters.slice(0, 12)" :key="item.id" :to="courseCharacterRoute(course.courseId, item.glyph)" :class="{ active: item.practiced }">
           <span>{{ index + 1 }}</span>
           <div>
-            <strong>{{ lesson.title }}</strong>
-            <p>时长 {{ lesson.duration }}分钟 · {{ lesson.status }}</p>
+            <strong>{{ item.glyph }}</strong>
+            <p>{{ item.practiced ? '已练过' : '未练习' }} · {{ item.recentScore == null ? '暂无分数' : `${item.recentScore}分` }}</p>
           </div>
         </router-link>
       </div>
@@ -208,21 +222,22 @@ watch(() => route.params.id, loadCourse, { immediate: true })
   font-size: 13px;
 }
 
-.outline-list {
+.character-grid {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 10px;
 }
 
-.outline-item {
+.character-item {
   min-height: 58px;
   padding: 14px 18px;
   display: grid;
-  grid-template-columns: 38px 1fr 20px;
+  grid-template-columns: 38px 1fr 34px;
   align-items: center;
   gap: 14px;
 }
 
-.outline-item span {
+.character-item span {
   width: 34px;
   height: 34px;
   border-radius: 50%;
@@ -233,9 +248,14 @@ watch(() => route.params.id, loadCourse, { immediate: true })
   font-weight: 900;
 }
 
-.outline-item p {
+.character-item p {
   margin: 3px 0 0;
   color: var(--muted);
+  font-size: 13px;
+}
+
+.character-item b {
+  color: var(--primary);
   font-size: 13px;
 }
 

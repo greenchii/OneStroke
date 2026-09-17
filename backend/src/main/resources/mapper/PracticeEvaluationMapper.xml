@@ -3,14 +3,16 @@
 <mapper namespace="com.onestroke.onestroke.mapper.PracticeEvaluationMapper">
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         insert into practice_evaluations (
-            task_id, user_id, practice_id, status, target_char, target_style_id, reference_id,
+            task_id, idempotency_key, user_id, practice_id, course_id, status, target_char, target_style_id, reference_id,
             canvas_width, canvas_height, image_url, strokes_json, schema_version, model_version,
-            capabilities_json, result_json, error_code, error_message, latency_ms
+            capabilities_json, result_json, raw_result_json, asset_urls_json,
+            error_code, error_message, latency_ms, attempt_count, max_attempts, next_attempt_at
         )
         values (
-            #{taskId}, #{userId}, #{practiceId}, #{status}, #{targetChar}, #{targetStyleId}, #{referenceId},
+            #{taskId}, #{idempotencyKey}, #{userId}, #{practiceId}, #{courseId}, #{status}, #{targetChar}, #{targetStyleId}, #{referenceId},
             #{canvasWidth}, #{canvasHeight}, #{imageUrl}, #{strokesJson}, #{schemaVersion}, #{modelVersion},
-            #{capabilitiesJson}, #{resultJson}, #{errorCode}, #{errorMessage}, #{latencyMs}
+            #{capabilitiesJson}, #{resultJson}, #{rawResultJson}, #{assetUrlsJson},
+            #{errorCode}, #{errorMessage}, #{latencyMs}, #{attemptCount}, #{maxAttempts}, #{nextAttemptAt}
         )
     </insert>
 
@@ -18,6 +20,67 @@
         select * from practice_evaluations
         where task_id = #{taskId} and user_id = #{userId}
     </select>
+
+    <select id="findByPracticeIdAndUserId" resultType="PracticeEvaluation">
+        select * from practice_evaluations
+        where practice_id = #{practiceId} and user_id = #{userId}
+        order by id desc
+        limit 1
+    </select>
+
+    <update id="resetFailedToPending">
+        update practice_evaluations
+        set status = 'pending', attempt_count = 0, next_attempt_at = current_timestamp,
+            error_code = null, error_message = null, started_at = null, completed_at = null,
+            updated_at = current_timestamp
+        where id = #{id} and status = 'failed'
+    </update>
+
+    <select id="findNextDue" resultType="PracticeEvaluation">
+        select * from practice_evaluations
+        where (status = 'pending' and (next_attempt_at is null or next_attempt_at &lt;= #{now}))
+           or (status = 'running' and started_at &lt; #{staleBefore})
+        order by created_at, id
+        limit 1
+    </select>
+
+    <update id="claim">
+        update practice_evaluations
+        set status = 'running', attempt_count = attempt_count + 1,
+            started_at = #{now}, next_attempt_at = null, updated_at = current_timestamp
+        where id = #{id}
+          and ((status = 'pending' and (next_attempt_at is null or next_attempt_at &lt;= #{now}))
+            or (status = 'running' and started_at &lt; #{staleBefore}))
+    </update>
+
+    <select id="findById" resultType="PracticeEvaluation">
+        select * from practice_evaluations where id = #{id}
+    </select>
+
+    <update id="markSucceeded" parameterType="PracticeEvaluation">
+        update practice_evaluations
+        set status = 'succeeded', model_task_id = #{modelTaskId}, reference_id = #{referenceId},
+            schema_version = #{schemaVersion}, model_version = #{modelVersion},
+            capabilities_json = #{capabilitiesJson}, result_json = #{resultJson},
+            raw_result_json = #{rawResultJson}, asset_urls_json = #{assetUrlsJson},
+            latency_ms = #{latencyMs}, error_code = null, error_message = null,
+            completed_at = current_timestamp, updated_at = current_timestamp
+        where id = #{id} and status = 'running'
+    </update>
+
+    <update id="scheduleRetry">
+        update practice_evaluations
+        set status = 'pending', error_code = #{errorCode}, error_message = #{errorMessage},
+            next_attempt_at = #{nextAttemptAt}, started_at = null, updated_at = current_timestamp
+        where id = #{id} and status = 'running'
+    </update>
+
+    <update id="markFailed">
+        update practice_evaluations
+        set status = 'failed', error_code = #{errorCode}, error_message = #{errorMessage},
+            next_attempt_at = null, completed_at = current_timestamp, updated_at = current_timestamp
+        where id = #{id} and status = 'running'
+    </update>
 
     <delete id="deleteByPracticeIdAndUserId">
         delete from practice_evaluations

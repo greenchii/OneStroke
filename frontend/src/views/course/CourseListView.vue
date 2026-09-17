@@ -2,7 +2,8 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import CourseCard from '../../components/CourseCard.vue'
-import { listCourses } from '../../api/course'
+import { listCalligraphyCourses } from '../../api/course'
+import { normalizeCalligraphyCourse } from './courseCatalog'
 
 const categories = ['全部', '楷书', '行书', '隶书', '草书', '篆书']
 const courses = ref([])
@@ -32,7 +33,8 @@ const teachers = ['王书洁老师', '林翰墨老师']
 
 onMounted(async () => {
   try {
-    courses.value = await listCourses()
+    const coursePackages = await listCalligraphyCourses()
+    courses.value = coursePackages.map(normalizeCalligraphyCourse)
   } catch (error) {
     ElMessage.error(error.message)
   }

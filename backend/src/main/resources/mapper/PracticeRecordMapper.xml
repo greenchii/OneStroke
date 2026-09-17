@@ -31,7 +31,19 @@
     </update>
 
     <select id="findByUserId" resultType="PracticeRecord">
-        select * from practice_records where user_id = #{userId} order by id desc
+        select pr.*,
+               (
+                   select cast(json_unquote(json_extract(pe.result_json, '$.scores.prototype_structure_score')) as decimal(10,2))
+                   from practice_evaluations pe
+                   where pe.practice_id = pr.id
+                     and pe.user_id = pr.user_id
+                     and pe.status = 'succeeded'
+                   order by pe.completed_at desc, pe.id desc
+                   limit 1
+               ) as recent_score
+        from practice_records pr
+        where pr.user_id = #{userId}
+        order by pr.id desc
     </select>
 
     <select id="findByIdAndUserId" resultType="PracticeRecord">
@@ -41,4 +53,18 @@
     <delete id="deleteByIdAndUserId">
         delete from practice_records where id = #{id} and user_id = #{userId}
     </delete>
+
+    <update id="updateAnalysisContext">
+        update practice_records
+        set course_id = #{courseId}, target_char = #{targetChar}, target_style_id = #{targetStyleId},
+            image = #{imageUrl}, analysis_status = 'pending', analysis_completed_at = null,
+            updated_at = current_timestamp
+        where id = #{id} and user_id = #{userId}
+    </update>
+
+    <update id="updateAnalysisStatus">
+        update practice_records
+        set analysis_status = #{status}, analysis_completed_at = #{completedAt}, updated_at = current_timestamp
+        where id = #{id}
+    </update>
 </mapper>

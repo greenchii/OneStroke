@@ -6,6 +6,7 @@ import com.onestroke.onestroke.config.StorageProperties;
 import com.onestroke.onestroke.service.FileStorageService;
 import com.onestroke.onestroke.storage.ObjectStorageGateway;
 import com.onestroke.onestroke.vo.FileUploadVo;
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -23,7 +24,7 @@ public class FileStorageServiceImpl implements FileStorageService {
 
     private static final long MAX_FILE_SIZE = 10L * 1024 * 1024;
     private static final Set<String> SCENES = Set.of(
-            "work", "practice", "post", "chat", "assignment", "avatar");
+            "work", "practice", "post", "chat", "assignment", "avatar", "analysis");
     private static final Map<String, String> TYPE_BY_EXTENSION = Map.of(
             "jpg", "image/jpeg", "jpeg", "image/jpeg",
             "png", "image/png", "webp", "image/webp");
@@ -40,17 +41,66 @@ public class FileStorageServiceImpl implements FileStorageService {
         String contentType = TYPE_BY_EXTENSION.get(extension);
         validateImageType(contentType, file.getContentType());
 
-        LocalDate date = LocalDate.now(clock);
-        String objectKey = "%s/%04d/%02d/%02d/%s.%s".formatted(
-                normalizedScene, date.getYear(), date.getMonthValue(), date.getDayOfMonth(), UUID.randomUUID(), extension);
+        String objectKey = objectKey(normalizedScene, extension);
         try (InputStream inputStream = file.getInputStream()) {
             gateway.put(objectKey, inputStream);
         } catch (Exception exception) {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR);
         }
 
+        return new FileUploadVo(publicUrl(objectKey), file.getOriginalFilename(), file.getSize(), contentType);
+    }
+
+    @Override
+    public FileUploadVo upload(byte[] body, String filename, String contentType, String scene) {
+        if (body == null || body.length == 0 || body.length > MAX_FILE_SIZE) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "Invalid file");
+        }
+        String extension = extensionOf(filename);
+        validateImageType(TYPE_BY_EXTENSION.get(extension), contentType);
+        String objectKey = objectKey(normalizeScene(scene), extension);
+        try (InputStream input = new ByteArrayInputStream(body)) {
+            gateway.put(objectKey, input);
+        } catch (Exception exception) {
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR);
+        }
+        return new FileUploadVo(publicUrl(objectKey), filename, body.length, contentType);
+    }
+
+    @Override
+    public byte[] read(String publicUrl) {
+        try {
+            return gateway.get(objectKeyFromPublicUrl(publicUrl));
+        } catch (Exception exception) {
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR);
+        }
+    }
+
+    @Override
+    public void delete(String publicUrl) {
+        try {
+            gateway.delete(objectKeyFromPublicUrl(publicUrl));
+        } catch (Exception exception) {
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR);
+        }
+    }
+
+    private String objectKeyFromPublicUrl(String publicUrl) {
         String baseUrl = properties.getPublicBaseUrl().replaceFirst("/+$", "");
-        return new FileUploadVo(baseUrl + "/" + objectKey, file.getOriginalFilename(), file.getSize(), contentType);
+        if (publicUrl == null || !publicUrl.startsWith(baseUrl + "/")) {
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR);
+        }
+        return publicUrl.substring(baseUrl.length() + 1);
+    }
+
+    private String objectKey(String scene, String extension) {
+        LocalDate date = LocalDate.now(clock);
+        return "%s/%04d/%02d/%02d/%s.%s".formatted(
+                scene, date.getYear(), date.getMonthValue(), date.getDayOfMonth(), UUID.randomUUID(), extension);
+    }
+
+    private String publicUrl(String objectKey) {
+        return properties.getPublicBaseUrl().replaceFirst("/+$", "") + "/" + objectKey;
     }
 
     private void validateFile(MultipartFile file) {

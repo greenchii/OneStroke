@@ -54,12 +54,12 @@ class DeleteRecordsIntegrationTests {
         Long userId = jdbcTemplate.queryForObject("select user_id from practice_records where id = ?", Long.class, id);
         jdbcTemplate.update("""
                 insert into practice_evaluations (
-                    task_id, user_id, practice_id, status, target_char, target_style_id,
+                    task_id, user_id, practice_id, course_id, status, target_char, target_style_id,
                     canvas_width, canvas_height, image_url, schema_version, model_version,
-                    capabilities_json, result_json, latency_ms
-                ) values (?, ?, ?, 'succeeded', '亮', 'ouyang_xun_regular_calli_tongji_beta',
+                    capabilities_json, result_json, asset_urls_json, latency_ms
+                ) values (?, ?, ?, 'ouyang_xun_regular_100_beta', 'succeeded', '亮', 'ouyang_xun_regular_calli_tongji_beta',
                     1024, 1024, '/uploads/practice/test.png', 1, 'segformer-b2-v1',
-                    '{}', '{}', 0)
+                    '{}', '{}', '{}', 0)
                 """, "eval_delete_" + id, userId, id);
 
         mockMvc.perform(delete("/api/practice/records/{id}", id)

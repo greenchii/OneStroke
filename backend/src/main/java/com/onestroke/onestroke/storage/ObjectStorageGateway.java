@@ -6,5 +6,7 @@ public interface ObjectStorageGateway {
 
     void put(String objectKey, InputStream inputStream);
 
+    byte[] get(String objectKey);
+
     void delete(String objectKey);
 }
