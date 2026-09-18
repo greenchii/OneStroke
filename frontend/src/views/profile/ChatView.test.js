@@ -374,27 +374,75 @@ describe('ChatView', () => {
     },
   )
 
-  it('restores a failed text only when the user has not typed a replacement', async () => {
-    const firstFailure = deferred()
-    mocks.sendChatMessage.mockReturnValueOnce(firstFailure.promise)
+  it('keeps a failed message visible and retries the original payload with the same id', async () => {
+    mocks.sendChatMessage
+      .mockRejectedValueOnce(new Error('发送失败'))
+      .mockImplementationOnce((_id, payload) => Promise.resolve({
+        id: 31, conversationId: 1, senderId: 1, sentAt: '2026-07-20T10:03:00', mine: true, ...payload,
+      }))
     const wrapper = mountChat()
     await flushPromises()
     await wrapper.get('[data-test="chat-input"]').setValue('需要重试')
-    const firstAction = wrapper.get('[data-test="chat-send"]').trigger('click')
-    await Promise.resolve()
-    firstFailure.reject(new Error('发送失败'))
-    await firstAction
-    await flushPromises()
-    expect(wrapper.get('[data-test="chat-input"]').element.value).toBe('需要重试')
-
-    const secondFailure = deferred()
-    mocks.sendChatMessage.mockReturnValueOnce(secondFailure.promise)
     await wrapper.get('[data-test="chat-send"]').trigger('click')
-    await Promise.resolve()
-    await wrapper.get('[data-test="chat-input"]').setValue('新的输入')
-    secondFailure.reject(new Error('再次失败'))
     await flushPromises()
-    expect(wrapper.get('[data-test="chat-input"]').element.value).toBe('新的输入')
+
+    const firstPayload = mocks.sendChatMessage.mock.calls[0][1]
+    const failedBubbleSelector = `[data-client-message-id="${firstPayload.clientMessageId}"]`
+    const failedBubble = wrapper.get(failedBubbleSelector)
+    expect(failedBubble.text()).toContain('需要重试')
+    expect(failedBubble.get('[data-test="message-status"]').text()).toContain('发送失败')
+    expect(failedBubble.get('[data-test="message-retry"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="chat-input"]').element.value).toBe('')
+
+    await failedBubble.get('[data-test="message-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.sendChatMessage).toHaveBeenCalledTimes(2)
+    expect(mocks.sendChatMessage.mock.calls[1][0]).toBe(1)
+    expect(mocks.sendChatMessage.mock.calls[1][1]).toEqual(firstPayload)
+    const sentBubble = wrapper.get(failedBubbleSelector)
+    expect(sentBubble.find('[data-test="message-retry"]').exists()).toBe(false)
+    expect(sentBubble.get('[data-test="message-status"]').text()).toContain('已发送')
+    expect(wrapper.find('[data-test="chat-error"]').exists()).toBe(false)
+  })
+
+  it('uses a new id when edited content is sent as a new message', async () => {
+    mocks.sendChatMessage.mockRejectedValueOnce(new Error('发送失败'))
+    const wrapper = mountChat()
+    await flushPromises()
+
+    await wrapper.get('[data-test="chat-input"]').setValue('原内容')
+    await wrapper.get('[data-test="chat-send"]').trigger('click')
+    await flushPromises()
+    const failedPayload = mocks.sendChatMessage.mock.calls[0][1]
+
+    await wrapper.get('[data-test="chat-input"]').setValue('修改后的内容')
+    await wrapper.get('[data-test="chat-send"]').trigger('click')
+    await flushPromises()
+    const editedPayload = mocks.sendChatMessage.mock.calls[1][1]
+
+    expect(editedPayload.content).toBe('修改后的内容')
+    expect(editedPayload.clientMessageId).not.toBe(failedPayload.clientMessageId)
+    expect(wrapper.get(`[data-client-message-id="${failedPayload.clientMessageId}"]`).text()).toContain('原内容')
+    expect(wrapper.get(`[data-client-message-id="${editedPayload.clientMessageId}"]`).text()).toContain('修改后的内容')
+  })
+
+  it('shows a clear message-id conflict without removing the failed message', async () => {
+    mocks.sendChatMessage.mockRejectedValueOnce(Object.assign(new Error('Message idempotency conflict'), {
+      status: 409,
+    }))
+    const wrapper = mountChat()
+    await flushPromises()
+
+    await wrapper.get('[data-test="chat-input"]').setValue('冲突内容')
+    await wrapper.get('[data-test="chat-send"]').trigger('click')
+    await flushPromises()
+
+    const payload = mocks.sendChatMessage.mock.calls[0][1]
+    const failedBubble = wrapper.get(`[data-client-message-id="${payload.clientMessageId}"]`)
+    expect(failedBubble.text()).toContain('冲突内容')
+    expect(failedBubble.get('[data-test="message-status"]').text()).toContain('消息编号冲突，请修改内容后重新发送')
+    expect(wrapper.get('[data-test="chat-error"]').text()).toContain('消息编号冲突，请修改内容后重新发送')
   })
 
   it.each([
@@ -472,25 +520,94 @@ describe('ChatView', () => {
     expect(wrapper.get('[data-test="chat-image-input"]').attributes('accept')).toBe('image/jpeg,image/png,image/webp')
   })
 
-  it('merges active realtime messages without duplicating an optimistic client id', async () => {
+  it.each(['http-first', 'event-first'])(
+    'merges an optimistic message with HTTP and realtime delivery when %s completes',
+    async (completionOrder) => {
+      const request = deferred()
+      mocks.sendChatMessage.mockReturnValueOnce(request.promise)
+      const wrapper = mountChat()
+      await flushPromises()
+      await wrapper.get('[data-test="chat-input"]').setValue('实时合并')
+      const sendAction = wrapper.get('[data-test="chat-send"]').trigger('click')
+      await Promise.resolve()
+      const payload = mocks.sendChatMessage.mock.calls[0][1]
+      const authoritativeMessage = {
+        id: 21, conversationId: 1, senderId: 1, mine: true, sentAt: '2026-07-20T10:02:00', ...payload,
+      }
+      mocks.listMessages.mockResolvedValueOnce({ items: [...latestPage.items, authoritativeMessage], nextBeforeId: null, hasMore: false })
+
+      const deliverEvent = () => mocks.realtimeOptions.onEvent({
+        type: 'CHAT_MESSAGE_CREATED',
+        payload: authoritativeMessage,
+      })
+      if (completionOrder === 'http-first') {
+        request.resolve(authoritativeMessage)
+        await sendAction
+        deliverEvent()
+      } else {
+        deliverEvent()
+        await flushPromises()
+        request.resolve(authoritativeMessage)
+        await sendAction
+      }
+      await flushPromises()
+
+      expect(wrapper.findAll('[data-test="message-text"]').filter((node) => node.text() === '实时合并')).toHaveLength(1)
+      const bubble = wrapper.get(`[data-client-message-id="${payload.clientMessageId}"]`)
+      expect(bubble.get('[data-test="message-status"]').text()).toContain('已发送')
+      expect(bubble.find('[data-test="message-retry"]').exists()).toBe(false)
+    },
+  )
+
+  it('keeps realtime confirmation authoritative when the HTTP request later times out', async () => {
+    const request = deferred()
+    mocks.sendChatMessage.mockReturnValueOnce(request.promise)
     const wrapper = mountChat()
     await flushPromises()
-    await wrapper.get('[data-test="chat-input"]').setValue('实时合并')
+
+    await wrapper.get('[data-test="chat-input"]').setValue('服务端已收到')
+    const sendAction = wrapper.get('[data-test="chat-send"]').trigger('click')
+    await Promise.resolve()
+    const payload = mocks.sendChatMessage.mock.calls[0][1]
+    const authoritativeMessage = {
+      id: 22, conversationId: 1, senderId: 1, mine: true, sentAt: '2026-07-20T10:03:00', ...payload,
+    }
+    mocks.listMessages.mockResolvedValueOnce({ items: [...latestPage.items, authoritativeMessage], nextBeforeId: null, hasMore: false })
+
+    mocks.realtimeOptions.onEvent({ type: 'CHAT_MESSAGE_CREATED', payload: authoritativeMessage })
+    await flushPromises()
+    request.reject(new Error('请求超时'))
+    await sendAction
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-test="message-text"]').filter((node) => node.text() === '服务端已收到')).toHaveLength(1)
+    const bubble = wrapper.get(`[data-client-message-id="${payload.clientMessageId}"]`)
+    expect(bubble.get('[data-test="message-status"]').text()).toContain('已发送')
+    expect(bubble.find('[data-test="message-retry"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="chat-error"]').exists()).toBe(false)
+  })
+
+  it('clears an HTTP failure when realtime delivery confirms the same message later', async () => {
+    mocks.sendChatMessage.mockRejectedValueOnce(new Error('请求超时'))
+    const wrapper = mountChat()
+    await flushPromises()
+
+    await wrapper.get('[data-test="chat-input"]').setValue('迟到的确认')
     await wrapper.get('[data-test="chat-send"]').trigger('click')
     await flushPromises()
     const payload = mocks.sendChatMessage.mock.calls[0][1]
     const authoritativeMessage = {
-      id: 21, conversationId: 1, senderId: 1, mine: true, sentAt: '2026-07-20T10:02:00', ...payload,
+      id: 23, conversationId: 1, senderId: 1, mine: true, sentAt: '2026-07-20T10:04:00', ...payload,
     }
     mocks.listMessages.mockResolvedValueOnce({ items: [...latestPage.items, authoritativeMessage], nextBeforeId: null, hasMore: false })
 
-    mocks.realtimeOptions.onEvent({
-      type: 'CHAT_MESSAGE_CREATED',
-      payload: authoritativeMessage,
-    })
+    mocks.realtimeOptions.onEvent({ type: 'CHAT_MESSAGE_CREATED', payload: authoritativeMessage })
     await flushPromises()
 
-    expect(wrapper.findAll('[data-test="message-text"]').filter((node) => node.text() === '实时合并')).toHaveLength(1)
+    const bubble = wrapper.get(`[data-client-message-id="${payload.clientMessageId}"]`)
+    expect(bubble.get('[data-test="message-status"]').text()).toContain('已发送')
+    expect(bubble.find('[data-test="message-retry"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="chat-error"]').exists()).toBe(false)
   })
 
   it('moves another updated conversation to the top with its unread count', async () => {

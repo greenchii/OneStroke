@@ -68,7 +68,10 @@ function sortMessages(items) {
 
 function mergeMessageLists(current, incoming) {
   const merged = [...current]
-  for (const message of incoming) {
+  for (const incomingMessage of incoming) {
+    const message = incomingMessage.id
+      ? { ...incomingMessage, pending: false, sendState: 'sent', sendError: '', retryPayload: null }
+      : incomingMessage
     const index = merged.findIndex((item) => sameMessage(item, message))
     if (index === -1) merged.push(message)
     else merged.splice(index, 1, { ...merged[index], ...message, pending: false })
@@ -82,6 +85,19 @@ function mergeMessage(message) {
 
 function setOperationError(conversationId, message) {
   if (!disposed && activeId.value === conversationId) error.value = message
+}
+
+function sendFailureMessage(requestError) {
+  return requestError?.status === 409
+    ? '消息编号冲突，请修改内容后重新发送'
+    : requestError?.message || '消息发送失败'
+}
+
+function sendStateLabel(message) {
+  if (!message.mine) return ''
+  if (message.sendState === 'sending') return '发送中'
+  if (message.sendState === 'failed') return message.sendError || '发送失败'
+  return '已发送'
 }
 
 function validUploadedUrl(value) {
@@ -153,24 +169,53 @@ async function activateConversation(id, { navigate = false } = {}) {
 async function sendPayload(operationConversationId, payload, optimistic) {
   if (!operationConversationId || disposed || sending.value || uploading.value) return false
   sending.value = true
-  if (activeId.value === operationConversationId) mergeMessage(optimistic)
+  const pendingMessage = {
+    ...optimistic,
+    conversationId: operationConversationId,
+    sendState: 'sending',
+    sendError: '',
+    retryPayload: payload,
+  }
+  if (activeId.value === operationConversationId) {
+    error.value = ''
+    mergeMessage(pendingMessage)
+  }
   try {
     const acknowledged = await sendChatMessage(operationConversationId, payload)
     if (disposed) return false
-    if (activeId.value === operationConversationId) mergeMessage(acknowledged)
+    if (activeId.value === operationConversationId) {
+      mergeMessage({ ...acknowledged, sendState: 'sent', sendError: '', retryPayload: null })
+    }
     void refreshConversations().catch((requestError) => {
       setOperationError(operationConversationId, requestError.message || '会话刷新失败')
     })
     return true
   } catch (requestError) {
+    const confirmedByRealtime = activeId.value === operationConversationId
+      && messages.value.some((message) => (
+        message.id && message.clientMessageId === payload.clientMessageId
+      ))
+    if (!disposed && confirmedByRealtime) return true
+
+    const failureMessage = sendFailureMessage(requestError)
     if (!disposed && activeId.value === operationConversationId) {
-      messages.value = messages.value.filter((message) => message.clientMessageId !== payload.clientMessageId)
-      error.value = requestError.message || '消息发送失败'
+      mergeMessage({
+        ...pendingMessage,
+        sendState: 'failed',
+        sendError: failureMessage,
+        retryPayload: payload,
+      })
+      error.value = failureMessage
     }
     return false
   } finally {
     if (!disposed) sending.value = false
   }
+}
+
+async function retryMessage(message) {
+  if (message.sendState !== 'failed' || !message.retryPayload) return
+  await sendPayload(message.conversationId, message.retryPayload, message)
 }
 
 async function sendText() {
@@ -180,12 +225,9 @@ async function sendText() {
   const clientMessageId = crypto.randomUUID()
   const payload = { clientMessageId, type: 'text', content, image: null }
   draft.value = ''
-  const sent = await sendPayload(operationConversationId, payload, {
+  await sendPayload(operationConversationId, payload, {
     ...payload, conversationId: operationConversationId, mine: true, pending: true,
   })
-  if (!sent && !disposed && activeId.value === operationConversationId && draft.value === '') {
-    draft.value = content
-  }
 }
 
 async function sendImage(event) {
@@ -365,10 +407,28 @@ onUnmounted(() => {
         <button v-if="hasMore" data-test="load-more" class="load-more" :disabled="historyLoading" @click="loadHistory(activeId, { mode: 'prepend' })">
           {{ historyLoading ? '加载中...' : '加载更早消息' }}
         </button>
-        <div v-for="(message, index) in messages" :key="message.id || message.clientMessageId || index" class="bubble-row" :class="message.mine ? 'right' : 'left'">
+        <div
+          v-for="(message, index) in messages"
+          :key="message.id || message.clientMessageId || index"
+          class="bubble-row"
+          :class="message.mine ? 'right' : 'left'"
+          :data-client-message-id="message.clientMessageId || undefined"
+        >
           <span v-if="!message.mine">{{ activeConversation.peerUser?.avatarText || activeConversation.peerUser?.name?.slice(0, 1) }}</span>
-          <p v-if="message.type === 'text'" data-test="message-text" :class="{ pending: message.pending }">{{ message.content }}</p>
-          <img v-else-if="message.type === 'image'" :src="message.image" alt="聊天图片" :class="{ pending: message.pending }" />
+          <div class="bubble-content">
+            <p v-if="message.type === 'text'" data-test="message-text" :class="{ pending: message.sendState === 'sending' }">{{ message.content }}</p>
+            <img v-else-if="message.type === 'image'" :src="message.image" alt="聊天图片" :class="{ pending: message.sendState === 'sending' }" />
+            <small v-if="message.mine" data-test="message-status" :class="{ failed: message.sendState === 'failed' }">
+              {{ sendStateLabel(message) }}
+              <button
+                v-if="message.sendState === 'failed'"
+                data-test="message-retry"
+                type="button"
+                :disabled="sending || uploading"
+                @click="retryMessage(message)"
+              >重试</button>
+            </small>
+          </div>
         </div>
         <div v-if="error" data-test="chat-error" class="chat-error">{{ error }}</div>
       </main>
@@ -412,10 +472,15 @@ onUnmounted(() => {
 .chat-body { overflow-y: auto; position: relative; padding: 16px 20px; }
 .load-more { margin: 0 auto 20px; display: block; border: 0; color: var(--primary); background: transparent; cursor: pointer; }
 .bubble-row { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
-.bubble-row p { max-width: 420px; margin: 0; padding: 12px 16px; border-radius: 14px; background: #fff; }
+.bubble-content { max-width: 420px; display: grid; gap: 4px; }
+.bubble-row p { margin: 0; padding: 12px 16px; border-radius: 14px; background: #fff; }
 .bubble-row.right { justify-content: flex-end; }
 .bubble-row.right p { color: #fff; background: var(--primary); }
 .bubble-row img { width: 225px; max-height: 240px; border-radius: 12px; object-fit: cover; }
+.bubble-content small { color: var(--muted); font-size: 11px; text-align: right; }
+.bubble-content small.failed { color: #d44; }
+.bubble-content small button { margin-left: 6px; padding: 0; border: 0; color: inherit; background: transparent; cursor: pointer; text-decoration: underline; }
+.bubble-content small button:disabled { opacity: .55; cursor: default; }
 .pending { opacity: .55; }
 .chat-error { color: #d44; text-align: center; }
 .chat-input { padding: 12px 16px; display: grid; grid-template-columns: 62px 1fr 44px; gap: 12px; border-top: 1px solid #ddd; background: #fff; }
