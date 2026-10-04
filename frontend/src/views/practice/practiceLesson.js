@@ -7,6 +7,7 @@ export const FIRST_PRACTICE_LESSON = Object.freeze({
   calligrapherLabel: '欧阳询楷书',
   targetStyleId: 'ouyang_xun_regular_calli_tongji_beta',
   modelCourseId: 'ouyang_xun_regular_100_beta',
+  referenceImageUrl: '/references/ouyang_xun_regular_100_beta/亮.png',
 })
 
 export const FIRST_PRACTICE_ROUTE = `/practice/${FIRST_PRACTICE_LESSON.id}`

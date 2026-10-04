@@ -48,7 +48,10 @@ watch(() => route.params.id, loadCourse, { immediate: true })
           <span class="tag">{{ course.style }}</span>
           <router-link class="start-button" :to="firstCharacterRoute">开始练习</router-link>
         </div>
-        <div class="hero-glyph">{{ course.glyph }}</div>
+        <div class="hero-glyph">
+          <img v-if="course.referenceImageUrl" :src="course.referenceImageUrl" class="hero-glyph-img" :alt="course.glyph" />
+          <template v-else>{{ course.glyph }}</template>
+        </div>
       </div>
 
       <h2 class="section-title">课程亮点</h2>
@@ -66,7 +69,10 @@ watch(() => route.params.id, loadCourse, { immediate: true })
           :to="courseCharacterRoute(course.courseId, item.glyph)"
           class="card character-item"
         >
-          <span>{{ item.glyph }}</span>
+          <span class="character-glyph">
+            <img v-if="item.referenceImageUrl" :src="item.referenceImageUrl" class="character-glyph-img" :alt="item.glyph" />
+            <template v-else>{{ item.glyph }}</template>
+          </span>
           <div>
             <strong>{{ item.practiced ? '已练过' : '未练习' }}</strong>
             <p>{{ item.recentScore == null ? '暂无分数' : `最近 ${item.recentScore} 分` }}</p>
@@ -190,6 +196,13 @@ watch(() => route.params.id, loadCourse, { immediate: true })
   font-weight: 900;
 }
 
+.hero-glyph-img {
+  max-width: 110px;
+  max-height: 110px;
+  object-fit: contain;
+  filter: brightness(0) invert(1) opacity(0.85);
+}
+
 .feature-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -246,6 +259,13 @@ watch(() => route.params.id, loadCourse, { immediate: true })
   color: var(--primary);
   background: #d9c8ff;
   font-weight: 900;
+  overflow: hidden;
+}
+
+.character-glyph-img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
 }
 
 .character-item p {

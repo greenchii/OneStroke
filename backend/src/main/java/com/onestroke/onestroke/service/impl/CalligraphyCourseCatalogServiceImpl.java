@@ -181,6 +181,7 @@ public class CalligraphyCourseCatalogServiceImpl implements CalligraphyCourseCat
                     character.setReferenceId(sourceCharacter.referenceId().trim());
                     character.setDisplayOrder(index);
                     character.setEnabled(true);
+                    character.setReferenceAssetUrl("/references/" + source.courseId().trim() + "/" + sourceCharacter.targetChar().trim() + ".png");
                     return character;
                 })
                 .toList();
