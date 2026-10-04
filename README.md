@@ -18,20 +18,20 @@
 
 > `OneStroke（一笔一划）` 是一个集成了 `书法课程学习`、`Canvas 临摹练习`、`AI 练字分析` 和 `学习作品管理` 的 `前后端分离式书法学习平台`。系统利用 `Vue 3`、`Spring Boot`、`MyBatis` 和 `异步模型任务机制`，为 `书法学习者` 提供 `课程浏览`、`在线临摹`、`结构化练字反馈` 和 `学习记录沉淀`。
 
-**个人职责**：网站全栈开发、LLM 与外部模型服务接入。
+**相关仓库**：
+- **AI 视觉与大模型服务仓库**：[LiuXiaofan-0321/OneStroke2026](https://github.com/LiuXiaofan-0321/OneStroke2026)（SegFormer B2 笔画分割、王羲之/欧阳询真迹对齐评分与 DeepSeek Flash 导师点评服务）
+- **Web 软件平台仓库**：[LiuXiaofan-0321/OneStroke-APP](https://github.com/LiuXiaofan-0321/OneStroke-APP)（Spring Boot 后端 + Vue 3 前端 + MySQL）
 
 ## 系统架构
 
-![统架构](F:\OneStroke-main\OtherResource\系统架构图.png)
-
-系统采用前后端分离架构，主要划分为以下层次：
+系统采用前后端分离微服务架构，主要划分为以下层次：
 
 1. **交互层**：Vue 页面、Canvas 书写区域、Vue Router 路由守卫和 Pinia 登录状态。
 2. **接口层**：Axios 请求封装、Spring MVC REST API、统一响应结构和全局异常处理。
 3. **安全层**：Spring Security、JWT 请求过滤器和 WebSocket 用户身份认证。
 4. **业务层**：课程目录、练字记录、异步模型分析、作品管理、作业、聊天、好友和通知服务。
 5. **数据层**：MyBatis Mapper、MySQL 业务数据和本地文件存储。
-6. **外部服务层**：通过服务端 HTTP 客户端接入书法分析模型，模型凭证不进入前端。
+6. **外部服务层**：通过服务端 HTTP 客户端接入书法分析模型（OneStroke2026）与 DeepSeek LLM，模型凭证与 API Key 均在服务端受保护，不暴露给前端。
 
 核心练字分析流程：
 
