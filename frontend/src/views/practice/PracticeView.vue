@@ -30,6 +30,7 @@ import {
 } from './practiceEvaluation'
 import { createPracticeEvaluationMonitor } from './practiceEvaluationMonitor'
 import { streamPracticeEvaluation } from './practiceEvaluationStream'
+import { resolveCalligraphyTips } from './calligraphyTipsData'
 
 const route = useRoute()
 const lessons = ref([])
@@ -48,6 +49,17 @@ const courseModeLesson = computed(() => {
   return courseCharacters.value.find((item) => item.glyph === route.params.targetChar) || null
 })
 const activeLesson = computed(() => courseModeLesson.value || lesson.value)
+const activeTips = computed(() => {
+  const specific = resolveCalligraphyTips({
+    targetChar: activeLesson.value?.glyph,
+    courseId: activeLesson.value?.modelCourseId || route.params.courseId,
+    styleId: activeLesson.value?.targetStyleId,
+  })
+  if (specific && specific.length > 0) {
+    return specific
+  }
+  return practiceTips.value
+})
 const canvasRef = ref(null)
 const ctx = ref(null)
 const drawing = ref(false)
@@ -328,7 +340,7 @@ onBeforeUnmount(() => {
       </div>
       <strong>笔法要点</strong>
       <div class="tip-list">
-        <div v-for="(tip, index) in practiceTips" :key="tip"><span>tp</span>{{ index + 1 }} {{ tip }}</div>
+        <div v-for="(tip, index) in activeTips" :key="`${activeLesson.glyph}-${index}`"><span>tp</span>{{ index + 1 }} {{ tip }}</div>
       </div>
     </aside>
 
