@@ -24,6 +24,8 @@
 
 ## 系统架构
 
+![系统架构](docs/images/system-architecture.png)
+
 系统采用前后端分离微服务架构，主要划分为以下层次：
 
 1. **交互层**：Vue 页面、Canvas 书写区域、Vue Router 路由守卫和 Pinia 登录状态。
@@ -173,23 +175,23 @@ Spring Boot 启动完成
 
 ### 课程中心
 
-![5_课](F:\OneStroke-main\OtherResource\书法课程软件\05_课程.png)
+![5_课](docs/images/courses.png)
 
 ### 课程详情与字表
 
-![7_课程详情](F:\OneStroke-main\OtherResource\书法课程软件\07_课程详情页.png)
+![7_课程详情](docs/images/course-detail.png)
 
 ### Canvas 临摹练习
 
-![9-临摹练习](F:\OneStroke-main\OtherResource\书法课程软件\09-临摹练习页.png)
+![9-临摹练习](docs/images/canvas-practice.png)
 
 ### 练字笔记与作品集
 
-![0-练字笔记](F:\OneStroke-main\OtherResource\书法课程软件\10-练字笔记本.png)
+![0-练字笔记](docs/images/practice-notebook.png)
 
 ### 个人主页
 
-![1-个人主](F:\OneStroke-main\OtherResource\书法课程软件\11-个人主页.png)
+![1-个人主](docs/images/profile.png)
 
 ## 项目结构
 
