@@ -30,6 +30,7 @@ import {
 } from './practiceEvaluation'
 import { createPracticeEvaluationMonitor } from './practiceEvaluationMonitor'
 import { streamPracticeEvaluation } from './practiceEvaluationStream'
+import { resolveCalligraphyTips } from './calligraphyTipsData'
 
 const route = useRoute()
 const lessons = ref([])
@@ -48,6 +49,17 @@ const courseModeLesson = computed(() => {
   return courseCharacters.value.find((item) => item.glyph === route.params.targetChar) || null
 })
 const activeLesson = computed(() => courseModeLesson.value || lesson.value)
+const activeTips = computed(() => {
+  const specific = resolveCalligraphyTips({
+    targetChar: activeLesson.value?.glyph,
+    courseId: activeLesson.value?.modelCourseId || route.params.courseId,
+    styleId: activeLesson.value?.targetStyleId,
+  })
+  if (specific && specific.length > 0) {
+    return specific
+  }
+  return practiceTips.value
+})
 const canvasRef = ref(null)
 const ctx = ref(null)
 const drawing = ref(false)
@@ -281,6 +293,7 @@ onMounted(async () => {
         calligrapherLabel: detail.display_name,
         targetStyleId: detail.style_id,
         modelCourseId: detail.course_id,
+        referenceImageUrl: item.reference_asset_url || `/references/${detail.course_id}/${encodeURIComponent(item.target_char)}.png`,
       }))
       if (!courseCharacters.value.some((item) => item.glyph === route.params.targetChar)) {
         ElMessage.error('当前字不属于该课程，已禁止练习')
@@ -316,10 +329,18 @@ onBeforeUnmount(() => {
       <p class="muted">{{ activeLesson.calligrapherLabel || '课程字帖' }} · {{ activeLesson.lessonLabel || activeLesson.title }}</p>
       <div class="divider"></div>
       <strong>当前练习字: {{ activeLesson.glyph }}</strong>
-      <div class="reference-glyph">{{ activeLesson.glyph }}</div>
+      <div class="reference-glyph">
+        <img
+          v-if="activeLesson.referenceImageUrl"
+          :src="activeLesson.referenceImageUrl"
+          :alt="activeLesson.glyph"
+          class="reference-glyph-img"
+        />
+        <template v-else>{{ activeLesson.glyph }}</template>
+      </div>
       <strong>笔法要点</strong>
       <div class="tip-list">
-        <div v-for="(tip, index) in practiceTips" :key="tip"><span>tp</span>{{ index + 1 }} {{ tip }}</div>
+        <div v-for="(tip, index) in activeTips" :key="`${activeLesson.glyph}-${index}`"><span>tp</span>{{ index + 1 }} {{ tip }}</div>
       </div>
     </aside>
 
@@ -357,7 +378,15 @@ onBeforeUnmount(() => {
         <el-slider v-model="referenceOpacity" :min="10" :max="80" style="width: 120px" />
       </div>
       <div class="canvas-wrap" :class="{ grid: showGrid }">
-        <div v-if="showReference" class="reference-overlay" :style="{ opacity: referenceOpacity / 100 }">{{ activeLesson.glyph }}</div>
+        <div v-if="showReference" class="reference-overlay" :style="{ opacity: referenceOpacity / 100 }">
+          <img
+            v-if="activeLesson.referenceImageUrl"
+            :src="activeLesson.referenceImageUrl"
+            :alt="activeLesson.glyph"
+            class="reference-overlay-img"
+          />
+          <template v-else>{{ activeLesson.glyph }}</template>
+        </div>
         <canvas
           ref="canvasRef"
           @pointerdown="startDraw"
@@ -419,6 +448,10 @@ onBeforeUnmount(() => {
               target="_blank"
               rel="noreferrer"
             >{{ name }}</a>
+          </div>
+          <div v-if="aiPresentation.llmText" class="llm-feedback-panel">
+            <div class="llm-feedback-header">🤖 DeepSeek 智能导师点评</div>
+            <div class="llm-feedback-body">{{ aiPresentation.llmText }}</div>
           </div>
           <ul v-if="feedbackList.length" class="feedback-list">
             <li v-for="item in feedbackList" :key="item.title || item.type || item.message">
@@ -512,6 +545,14 @@ onBeforeUnmount(() => {
   background: var(--primary-faint);
   font-size: 118px;
   font-weight: 900;
+}
+
+.reference-glyph-img {
+  max-width: 85%;
+  max-height: 85%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
 }
 
 .tip-list {
@@ -650,6 +691,14 @@ onBeforeUnmount(() => {
   font-size: 260px;
   font-weight: 900;
   pointer-events: none;
+}
+
+.reference-overlay-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
 }
 
 canvas {
@@ -859,6 +908,28 @@ canvas {
 .annotation-marker--success .annotation-dot {
   background: #18bfa5;
   box-shadow: 0 0 0 3px rgba(24, 191, 165, 0.18);
+}
+
+.llm-feedback-panel {
+  margin: 14px 0 10px;
+  padding: 12px 14px;
+  background: #f0f4ff;
+  border-left: 4px solid #4f46e5;
+  border-radius: 8px;
+}
+
+.llm-feedback-header {
+  font-weight: 700;
+  color: #3730a3;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.llm-feedback-body {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #1f2937;
+  white-space: pre-wrap;
 }
 
 .feedback-list {

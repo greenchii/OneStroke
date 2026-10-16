@@ -42,7 +42,8 @@ export function buildPracticeEvaluationPresentation(evaluation) {
     structureScoreTone: scoreTone(structureScore),
     showNaturalLanguageFeedback: Boolean(capabilities.natural_language_feedback),
     feedbackSource: result.ai_feedback?.source || 'rules',
-    hasFeedback: feedback.length > 0,
+    llmText: result.ai_feedback?.text || '',
+    hasFeedback: feedback.length > 0 || Boolean(result.ai_feedback?.text),
     feedback,
     feedbackEmptyText: '暂无结构化反馈，当前仅展示分割结果。',
   }
